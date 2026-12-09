@@ -164,18 +164,6 @@ class Pubky: RCTEventEmitter {
         }
     }
 
-    @objc(signUpCookie:homeserver:signupToken:withResolver:withRejecter:)
-    func signUpCookie(_ secretKey: String, homeserver: String, signupToken: String?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
-        Task {
-            do {
-                let result = try await react_native_pubky.signUpCookie(secretKey: secretKey, homeserver: homeserver, signupToken: signupToken)
-                resolve(result)
-            } catch {
-                reject("signUpCookie Error", "Failed to sign up with cookie auth", error)
-            }
-        }
-    }
-
     @objc(republishHomeserver:homeserver:withResolver:withRejecter:)
     func republishHomeserver(_ secretKey: String, homeserver: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
@@ -208,18 +196,6 @@ class Pubky: RCTEventEmitter {
                 resolve(result)
             } catch {
                 reject("signInGrant Error", "Failed to sign in with grant auth", error)
-            }
-        }
-    }
-
-    @objc(signInCookie:withResolver:withRejecter:)
-    func signInCookie(_ secretKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
-        Task {
-            do {
-                let result = try await react_native_pubky.signInCookie(secretKey: secretKey)
-                resolve(result)
-            } catch {
-                reject("signInCookie Error", "Failed to sign in with cookie auth", error)
             }
         }
     }
@@ -472,18 +448,6 @@ class Pubky: RCTEventEmitter {
         }
     }
 
-    @objc(startCookieAuthFlow:withResolver:withRejecter:)
-    func startCookieAuthFlow(_ capabilities: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
-        Task {
-            do {
-                let result = react_native_pubky.startCookieAuthFlow(capabilitiesStr: capabilities)
-                resolve(result)
-            } catch {
-                reject("startCookieAuthFlow Error", "Failed to start cookie auth flow", error)
-            }
-        }
-    }
-
     @objc(awaitAuthApproval:withRejecter:)
     func awaitAuthApproval(_ resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
@@ -504,18 +468,6 @@ class Pubky: RCTEventEmitter {
                 resolve(result)
             } catch {
                 reject("awaitGrantAuthApproval Error", "Failed to await grant auth approval", error)
-            }
-        }
-    }
-
-    @objc(awaitCookieAuthApproval:withRejecter:)
-    func awaitCookieAuthApproval(_ resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
-        Task {
-            do {
-                let result = react_native_pubky.awaitCookieAuthApproval()
-                resolve(result)
-            } catch {
-                reject("awaitCookieAuthApproval Error", "Failed to await cookie auth approval", error)
             }
         }
     }

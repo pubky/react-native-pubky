@@ -1564,6 +1564,8 @@ public enum PubkyCoreError {
     case Authentication(details: String, expired: Bool)
     case Build(details: String)
     case State(details: String)
+    case CredentialRefresh(status: UInt16?)
+    case Oversized(limit: UInt64, details: String)
 
     fileprivate static func uniffiErrorHandler(_ error: RustBuffer) throws -> Error {
         return try FfiConverterTypePubkyCoreError.lift(error)
@@ -1604,6 +1606,13 @@ public struct FfiConverterTypePubkyCoreError: FfiConverterRustBuffer {
                 details: FfiConverterString.read(from: &buf)
             )
         case 9: return try .State(
+                details: FfiConverterString.read(from: &buf)
+            )
+        case 10: return try .CredentialRefresh(
+                status: FfiConverterOptionUInt16.read(from: &buf)
+            )
+        case 11: return try .Oversized(
+                limit: FfiConverterUInt64.read(from: &buf),
                 details: FfiConverterString.read(from: &buf)
             )
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -1649,6 +1658,15 @@ public struct FfiConverterTypePubkyCoreError: FfiConverterRustBuffer {
 
         case let .State(details):
             writeInt(&buf, Int32(9))
+            FfiConverterString.write(details, into: &buf)
+
+        case let .CredentialRefresh(status):
+            writeInt(&buf, Int32(10))
+            FfiConverterOptionUInt16.write(status, into: &buf)
+
+        case let .Oversized(limit, details):
+            writeInt(&buf, Int32(11))
+            FfiConverterUInt64.write(limit, into: &buf)
             FfiConverterString.write(details, into: &buf)
         }
     }
@@ -2217,14 +2235,6 @@ public func awaitAuthApproval() -> [String] {
     )
 }
 
-public func awaitCookieAuthApproval() -> [String] {
-    return try! FfiConverterSequenceString.lift(
-        try! rustCall {
-            uniffi_pubkycore_fn_func_await_cookie_auth_approval($0)
-        }
-    )
-}
-
 public func awaitGrantAuthApproval() -> [String] {
     return try! FfiConverterSequenceString.lift(
         try! rustCall {
@@ -2382,6 +2392,16 @@ public func getSignupToken(homeserverPubky: String, adminPassword: String) -> [S
             uniffi_pubkycore_fn_func_get_signup_token(
                 FfiConverterString.lower(homeserverPubky),
                 FfiConverterString.lower(adminPassword), $0
+            )
+        }
+    )
+}
+
+public func grantDelegationSupport(userPublicKey: String) throws -> String {
+    return try FfiConverterString.lift(
+        rustCallWithError(FfiConverterTypePubkyCoreError.lift) {
+            uniffi_pubkycore_fn_func_grant_delegation_support(
+                FfiConverterString.lower(userPublicKey), $0
             )
         }
     )
@@ -2726,26 +2746,6 @@ public func signIn(secretKey: String, clientId: String) -> [String] {
     )
 }
 
-public func signInCookie(secretKey: String) -> [String] {
-    return try! FfiConverterSequenceString.lift(
-        try! rustCall {
-            uniffi_pubkycore_fn_func_sign_in_cookie(
-                FfiConverterString.lower(secretKey), $0
-            )
-        }
-    )
-}
-
-public func signInCookieBlocking(secretKey: String) throws -> String {
-    return try FfiConverterString.lift(
-        rustCallWithError(FfiConverterTypePubkyCoreError.lift) {
-            uniffi_pubkycore_fn_func_sign_in_cookie_blocking(
-                FfiConverterString.lower(secretKey), $0
-            )
-        }
-    )
-}
-
 public func signInGrant(secretKey: String, clientId: String) -> [String] {
     return try! FfiConverterSequenceString.lift(
         try! rustCall {
@@ -2791,18 +2791,6 @@ public func signUp(secretKey: String, homeserver: String, signupToken: String?, 
     )
 }
 
-public func signUpCookie(secretKey: String, homeserver: String, signupToken: String?) -> [String] {
-    return try! FfiConverterSequenceString.lift(
-        try! rustCall {
-            uniffi_pubkycore_fn_func_sign_up_cookie(
-                FfiConverterString.lower(secretKey),
-                FfiConverterString.lower(homeserver),
-                FfiConverterOptionString.lower(signupToken), $0
-            )
-        }
-    )
-}
-
 public func signUpGrant(secretKey: String, homeserver: String, signupToken: String?, clientId: String) -> [String] {
     return try! FfiConverterSequenceString.lift(
         try! rustCall {
@@ -2822,16 +2810,6 @@ public func startAuthFlow(capabilitiesStr: String, clientId: String) -> [String]
             uniffi_pubkycore_fn_func_start_auth_flow(
                 FfiConverterString.lower(capabilitiesStr),
                 FfiConverterString.lower(clientId), $0
-            )
-        }
-    )
-}
-
-public func startCookieAuthFlow(capabilitiesStr: String) -> [String] {
-    return try! FfiConverterSequenceString.lift(
-        try! rustCall {
-            uniffi_pubkycore_fn_func_start_cookie_auth_flow(
-                FfiConverterString.lower(capabilitiesStr), $0
             )
         }
     )
@@ -2943,9 +2921,6 @@ private var initializationResult: InitializationResult {
     if uniffi_pubkycore_checksum_func_await_auth_approval() != 56488 {
         return InitializationResult.apiChecksumMismatch
     }
-    if uniffi_pubkycore_checksum_func_await_cookie_auth_approval() != 44552 {
-        return InitializationResult.apiChecksumMismatch
-    }
     if uniffi_pubkycore_checksum_func_await_grant_auth_approval() != 15252 {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2995,6 +2970,9 @@ private var initializationResult: InitializationResult {
         return InitializationResult.apiChecksumMismatch
     }
     if uniffi_pubkycore_checksum_func_get_signup_token() != 47927 {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if uniffi_pubkycore_checksum_func_grant_delegation_support() != 54637 {
         return InitializationResult.apiChecksumMismatch
     }
     if uniffi_pubkycore_checksum_func_grant_encryption_key_scopes() != 382 {
@@ -3096,12 +3074,6 @@ private var initializationResult: InitializationResult {
     if uniffi_pubkycore_checksum_func_sign_in() != 23529 {
         return InitializationResult.apiChecksumMismatch
     }
-    if uniffi_pubkycore_checksum_func_sign_in_cookie() != 28058 {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if uniffi_pubkycore_checksum_func_sign_in_cookie_blocking() != 31194 {
-        return InitializationResult.apiChecksumMismatch
-    }
     if uniffi_pubkycore_checksum_func_sign_in_grant() != 49219 {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3114,16 +3086,10 @@ private var initializationResult: InitializationResult {
     if uniffi_pubkycore_checksum_func_sign_up() != 6399 {
         return InitializationResult.apiChecksumMismatch
     }
-    if uniffi_pubkycore_checksum_func_sign_up_cookie() != 55185 {
-        return InitializationResult.apiChecksumMismatch
-    }
     if uniffi_pubkycore_checksum_func_sign_up_grant() != 65298 {
         return InitializationResult.apiChecksumMismatch
     }
     if uniffi_pubkycore_checksum_func_start_auth_flow() != 45230 {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if uniffi_pubkycore_checksum_func_start_cookie_auth_flow() != 49536 {
         return InitializationResult.apiChecksumMismatch
     }
     if uniffi_pubkycore_checksum_func_start_event_stream() != 33730 {

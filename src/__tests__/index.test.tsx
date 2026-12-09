@@ -41,6 +41,8 @@ jest.mock('react-native', () => {
     grantEncryptionKeyScopes: jest.fn(async () => ['/priv/example/']),
     deriveGrantEncryptionKey: jest.fn(async () => 'ZW5jcnlwdGlvbi1rZXk='),
     grantSignedApproval: jest.fn(async () => 'signed-approval'),
+    grantDelegationSupport: jest.fn(async () => 'supported'),
+    parseAuthUrl: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
     startStorageEventStream: jest.fn(async () => undefined),
     stopStorageEventStream: jest.fn(async () => true),
@@ -78,8 +80,10 @@ import {
   configureClient,
   createCustomGrantProof,
   deriveGrantEncryptionKey,
+  grantDelegationSupport,
   grantEncryptionKeyScopes,
   grantSignedApproval,
+  parseAuthUrl,
   publicList,
   publicStats,
   removeEventListener,
@@ -100,6 +104,8 @@ const native = NativeModules.Pubky as {
   grantEncryptionKeyScopes: jest.Mock;
   deriveGrantEncryptionKey: jest.Mock;
   grantSignedApproval: jest.Mock;
+  grantDelegationSupport: jest.Mock;
+  parseAuthUrl: jest.Mock;
   removeEventListener: jest.Mock;
   startStorageEventStream: jest.Mock;
   stopStorageEventStream: jest.Mock;
@@ -284,4 +290,61 @@ it('bridges Pubky 0.16 Grant proof and encryption-key APIs', async () => {
   expect(scopes.isOk() && scopes.value).toEqual(['/priv/example/']);
   expect(key.isOk() && key.value).toBe('ZW5jcnlwdGlvbi1rZXk=');
   expect(approval.isOk() && approval.value).toBe('signed-approval');
+});
+
+it('narrows parent grant requests', async () => {
+  native.parseAuthUrl.mockResolvedValueOnce([
+    'false',
+    JSON.stringify({
+      kind: 'parent_grant',
+      relay: 'http://localhost:15412/inbox',
+      capabilities: [{ path: '/priv/', permission: 'rwe' }],
+      client_id: 'pubky-accounts',
+      client_public_key: 'holder-key',
+      ephemeral_public_key: 'epk',
+    }),
+  ]);
+
+  const parsed = await parseAuthUrl('pubkyauth://parent_grant?...');
+  if (parsed.isErr() || parsed.value.kind !== 'parent_grant') {
+    throw new Error('expected a parent grant');
+  }
+  expect(parsed.value.client_public_key).toBe('holder-key');
+  expect(parsed.value.secret).toBeUndefined();
+});
+
+it('bridges grantDelegationSupport', async () => {
+  const result = await grantDelegationSupport('user-key');
+
+  expect(native.grantDelegationSupport).toHaveBeenCalledWith('user-key');
+  expect(result.isOk() && result.value).toBe('supported');
+});
+
+it('decodes credentialRefresh and oversized errors', async () => {
+  native.publicList
+    .mockRejectedValueOnce(
+      new Error(JSON.stringify({ kind: 'credentialRefresh', status: 401 }))
+    )
+    .mockRejectedValueOnce(
+      new Error(
+        JSON.stringify({
+          kind: 'oversized',
+          limit: '18446744073709551615',
+          response: 'grant list',
+        })
+      )
+    );
+
+  const refresh = await publicList('pubky://user/pub/');
+  const oversized = await publicList('pubky://user/pub/');
+
+  expect(refresh.isErr() && refresh.error).toMatchObject({
+    kind: 'credentialRefresh',
+    status: 401,
+  });
+  expect(oversized.isErr() && oversized.error).toMatchObject({
+    kind: 'oversized',
+    limit: '18446744073709551615',
+    response: 'grant list',
+  });
 });

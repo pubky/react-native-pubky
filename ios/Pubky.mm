@@ -63,12 +63,6 @@ RCT_EXTERN_METHOD(signUpGrant:(NSString *)secretKey
                   withResolver:(RCTPromiseResolveBlock)resolve
                   withRejecter:(RCTPromiseRejectBlock)reject)
 
-RCT_EXTERN_METHOD(signUpCookie:(NSString *)secretKey
-                  homeserver:(NSString *)homeserver
-                  signupToken:(NSString *)signupToken
-                  withResolver:(RCTPromiseResolveBlock)resolve
-                  withRejecter:(RCTPromiseRejectBlock)reject)
-
 RCT_EXTERN_METHOD(republishHomeserver:(NSString *)secretKey
                   homeserver:(NSString *)homeserver
                   withResolver:(RCTPromiseResolveBlock)resolve
@@ -81,10 +75,6 @@ RCT_EXTERN_METHOD(signIn:(NSString *)secretKey
 
 RCT_EXTERN_METHOD(signInGrant:(NSString *)secretKey
                   clientId:(NSString *)clientId
-                  withResolver:(RCTPromiseResolveBlock)resolve
-                  withRejecter:(RCTPromiseRejectBlock)reject)
-
-RCT_EXTERN_METHOD(signInCookie:(NSString *)secretKey
                   withResolver:(RCTPromiseResolveBlock)resolve
                   withRejecter:(RCTPromiseRejectBlock)reject)
 
@@ -175,17 +165,10 @@ RCT_EXTERN_METHOD(startGrantAuthFlow:(NSString *)capabilities
                   withResolver:(RCTPromiseResolveBlock)resolve
                   withRejecter:(RCTPromiseRejectBlock)reject)
 
-RCT_EXTERN_METHOD(startCookieAuthFlow:(NSString *)capabilities
-                  withResolver:(RCTPromiseResolveBlock)resolve
-                  withRejecter:(RCTPromiseRejectBlock)reject)
-
 RCT_EXTERN_METHOD(awaitAuthApproval:(RCTPromiseResolveBlock)resolve
                   withRejecter:(RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(awaitGrantAuthApproval:(RCTPromiseResolveBlock)resolve
-                  withRejecter:(RCTPromiseRejectBlock)reject)
-
-RCT_EXTERN_METHOD(awaitCookieAuthApproval:(RCTPromiseResolveBlock)resolve
                   withRejecter:(RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(putWithSession:(NSString *)url
@@ -295,16 +278,16 @@ RCT_EXTERN_METHOD(deriveGrantEncryptionKey:(NSString *)sessionSecret
                   withResolver:(RCTPromiseResolveBlock)resolve
                   withRejecter:(RCTPromiseRejectBlock)reject)
 
+RCT_EXTERN_METHOD(grantDelegationSupport:(NSString *)userPublicKey
+                  withResolver:(RCTPromiseResolveBlock)resolve
+                  withRejecter:(RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(grantSignedApproval:(NSString *)sessionSecret
                   withResolver:(RCTPromiseResolveBlock)resolve
                   withRejecter:(RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(signInGrantBlocking:(NSString *)secretKey
                   clientId:(NSString *)clientId
-                  withResolver:(RCTPromiseResolveBlock)resolve
-                  withRejecter:(RCTPromiseRejectBlock)reject)
-
-RCT_EXTERN_METHOD(signInCookieBlocking:(NSString *)secretKey
                   withResolver:(RCTPromiseResolveBlock)resolve
                   withRejecter:(RCTPromiseRejectBlock)reject)
 

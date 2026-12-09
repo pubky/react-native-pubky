@@ -54,7 +54,21 @@ export type PubkyErrorKind =
   | 'authentication'
   | 'build'
   | 'state'
+  | 'credentialRefresh'
+  | 'oversized'
   | 'unknown';
+
+export interface PubkyErrorDetails {
+  kind?: PubkyErrorKind;
+  operation?: string;
+  status?: number;
+  retryable?: boolean;
+  expired?: boolean;
+  /** `oversized` errors: the byte limit and the response that exceeded it. */
+  limit?: UInt64String;
+  response?: string;
+  nativeCode?: string;
+}
 
 export class PubkyError extends Error {
   readonly kind: PubkyErrorKind;
@@ -62,19 +76,11 @@ export class PubkyError extends Error {
   readonly status?: number;
   readonly retryable?: boolean;
   readonly expired?: boolean;
+  readonly limit?: UInt64String;
+  readonly response?: string;
   readonly nativeCode?: string;
 
-  constructor(
-    message: string,
-    details: {
-      kind?: PubkyErrorKind;
-      operation?: string;
-      status?: number;
-      retryable?: boolean;
-      expired?: boolean;
-      nativeCode?: string;
-    } = {}
-  ) {
+  constructor(message: string, details: PubkyErrorDetails = {}) {
     super(message);
     this.name = 'PubkyError';
     this.kind = details.kind ?? 'unknown';
@@ -82,6 +88,8 @@ export class PubkyError extends Error {
     this.status = details.status;
     this.retryable = details.retryable;
     this.expired = details.expired;
+    this.limit = details.limit;
+    this.response = details.response;
     this.nativeCode = details.nativeCode;
   }
 }
@@ -96,14 +104,9 @@ const nativePubkyError = (error: unknown, operation: string): PubkyError => {
 
   if (jsonStart >= 0) {
     try {
-      const details = JSON.parse(rawMessage.slice(jsonStart)) as {
-        kind?: PubkyErrorKind;
-        operation?: string;
-        message?: string;
-        status?: number;
-        retryable?: boolean;
-        expired?: boolean;
-      };
+      const details = JSON.parse(
+        rawMessage.slice(jsonStart)
+      ) as PubkyErrorDetails & { message?: string };
       return new PubkyError(details.message ?? rawMessage, {
         ...details,
         operation: details.operation ?? operation,
@@ -176,10 +179,10 @@ export async function auth(
 /**
  * Approve only a user-selected subset of an auth request's capabilities.
  *
- * Capabilities use Pubky's comma-separated `scope:actions` format. Pass an
- * empty string to approve the authentication request without granting any
- * capabilities. Native validation rejects any selection that exceeds the
- * original request.
+ * Capabilities use Pubky's comma-separated `scope:actions` format. Native
+ * validation rejects any selection that exceeds the original request. Pass an
+ * empty string to grant no capabilities, except for `parent_grant` requests,
+ * which need at least one capability and at most 4,096 bytes.
  */
 export async function authWithCapabilities(
   url: string,
@@ -207,7 +210,19 @@ export type Capability = {
   permission: string;
 };
 
-export type PubkyAuthDetails = {
+type XCallbackDetails = {
+  /** x-callback-url source app name. */
+  x_source?: string;
+  /** x-callback-url success callback. */
+  x_success?: string;
+  /** x-callback-url error callback. */
+  x_error?: string;
+  /** x-callback-url cancel callback. */
+  x_cancel?: string;
+};
+
+/** Auth request details for every intent except `parent_grant`. */
+export type PubkyRequestAuthDetails = XCallbackDetails & {
   relay: string;
   capabilities: Capability[];
   /** Legacy relay shared secret. Signed approval links use an HPKE public key. */
@@ -226,44 +241,61 @@ export type PubkyAuthDetails = {
   client_id?: string;
   /** Grant client public key from the `cpk` param of grant auth links. */
   client_public_key?: string;
+  /** Account requested by the `spk` param of a `signin_grant` link. */
+  expected_signer?: string;
   /** Grant approval payload format parsed from `af`. */
   approval_format?: 'bare_grant' | 'signed_approval_v1';
   /** HPKE recipient public key parsed from `epk`. */
   ephemeral_public_key?: string;
-  /** x-callback-url source app name. */
-  x_source?: string;
-  /** x-callback-url success callback. */
-  x_success?: string;
-  /** x-callback-url error callback. */
-  x_error?: string;
-  /** x-callback-url cancel callback. */
-  x_cancel?: string;
 };
 
-export type PubkyDeepLinkDetails = {
-  scheme: 'pubkyauth' | 'pubkyring';
-  kind:
-    | 'signin'
-    | 'signup'
-    | 'direct_signup'
-    | 'signin_grant'
-    | 'signup_grant'
-    | 'secret_export';
-  url: string;
-  relay?: string;
-  capabilities?: Capability[];
-  secret?: string;
-  homeserver?: string;
-  signup_token?: string;
-  client_id?: string;
-  client_public_key?: string;
-  approval_format?: 'bare_grant' | 'signed_approval_v1';
-  ephemeral_public_key?: string;
-  x_source?: string;
-  x_success?: string;
-  x_error?: string;
-  x_cancel?: string;
+/** A holder's request for a parent grant, to sign in apps with child grants. */
+export type PubkyParentGrantAuthDetails = XCallbackDetails & {
+  kind: 'parent_grant';
+  relay: string;
+  capabilities: Capability[];
+  client_id: string;
+  client_public_key: string;
+  ephemeral_public_key: string;
+  // ponytail: lets un-narrowed code keep reading these as undefined.
+  secret?: never;
+  approval_format?: never;
+  homeserver?: never;
+  signup_token?: never;
+  expected_signer?: never;
 };
+
+export type PubkyAuthDetails =
+  | PubkyRequestAuthDetails
+  | PubkyParentGrantAuthDetails;
+
+type DeepLinkLocation = {
+  scheme: 'pubkyauth' | 'pubkyring';
+  url: string;
+};
+
+export type PubkyDeepLinkDetails =
+  | (DeepLinkLocation &
+      XCallbackDetails & {
+        kind:
+          | 'signin'
+          | 'signup'
+          | 'direct_signup'
+          | 'signin_grant'
+          | 'signup_grant'
+          | 'secret_export';
+        relay?: string;
+        capabilities?: Capability[];
+        secret?: string;
+        homeserver?: string;
+        signup_token?: string;
+        client_id?: string;
+        client_public_key?: string;
+        expected_signer?: string;
+        approval_format?: 'bare_grant' | 'signed_approval_v1';
+        ephemeral_public_key?: string;
+      })
+  | (DeepLinkLocation & PubkyParentGrantAuthDetails);
 
 export async function parseAuthUrl(
   url: string
@@ -397,27 +429,6 @@ export async function signUpGrant(
   }
 }
 
-export async function signUpCookie(
-  secretKey: string,
-  homeserver: string,
-  signupToken: string | undefined
-): Promise<Result<CookieSessionInfo>> {
-  try {
-    const res = await Pubky.signUpCookie(
-      secretKey,
-      homeserver,
-      optionalString(signupToken)
-    );
-    const errorMessage = nativeResultError(res);
-    if (errorMessage) {
-      return err(errorMessage);
-    }
-    return ok(JSON.parse(res[1]));
-  } catch (e) {
-    return err(nativeErrorMessage(e));
-  }
-}
-
 export async function republishHomeserver(
   secretKey: string,
   homeserver: string
@@ -457,21 +468,6 @@ export async function signInGrant(
   }
 }
 
-export async function signInCookie(
-  secretKey: string
-): Promise<Result<CookieSessionInfo>> {
-  try {
-    const res = await Pubky.signInCookie(secretKey);
-    const errorMessage = nativeResultError(res);
-    if (errorMessage) {
-      return err(errorMessage);
-    }
-    return ok(JSON.parse(res[1]));
-  } catch (e) {
-    return err(nativeErrorMessage(e));
-  }
-}
-
 export async function signOut(sessionSecret: string): Promise<Result<string>> {
   try {
     const res = await Pubky.signOut(sessionSecret);
@@ -500,6 +496,7 @@ export async function listGrants(
   }
 }
 
+/** Revoke a grant. Revoking a `parent` also revokes its children. */
 export async function revokeGrant(
   sessionSecret: string,
   grantId: string
@@ -668,12 +665,17 @@ export interface CookieSessionInfo {
 
 export type SessionInfo = GrantSessionInfo;
 
+export type GrantKind = 'direct' | 'parent' | 'child';
+
 export interface GrantInfo {
   grant_id: string;
   client_id: string;
   capabilities: string;
   issued_at: number;
   expires_at: number;
+  kind: GrantKind;
+  /** The parent's `grant_id`, for `child` grants. */
+  parent_id?: string;
 }
 
 export interface IPublicKeyInfo {
@@ -850,36 +852,6 @@ export async function awaitGrantAuthApproval(): Promise<
 > {
   try {
     const res = await Pubky.awaitGrantAuthApproval();
-    const errorMessage = nativeResultError(res);
-    if (errorMessage) {
-      return err(errorMessage);
-    }
-    return ok(JSON.parse(res[1]));
-  } catch (e) {
-    return err(nativeErrorMessage(e));
-  }
-}
-
-export async function startCookieAuthFlow(
-  capabilities: string
-): Promise<Result<string>> {
-  try {
-    const res = await Pubky.startCookieAuthFlow(capabilities);
-    const errorMessage = nativeResultError(res);
-    if (errorMessage) {
-      return err(errorMessage);
-    }
-    return ok(res[1]);
-  } catch (e) {
-    return err(nativeErrorMessage(e));
-  }
-}
-
-export async function awaitCookieAuthApproval(): Promise<
-  Result<CookieSessionInfo>
-> {
-  try {
-    const res = await Pubky.awaitCookieAuthApproval();
     const errorMessage = nativeResultError(res);
     if (errorMessage) {
       return err(errorMessage);
@@ -1266,6 +1238,17 @@ export async function deriveGrantEncryptionKey(
   );
 }
 
+export type GrantDelegationSupport = 'supported' | 'unsupported' | 'unknown';
+
+/** Check whether the user's homeserver supports parent and child grants. */
+export async function grantDelegationSupport(
+  userPublicKey: string
+): Promise<Result<GrantDelegationSupport>> {
+  return typedResult('grantDelegationSupport', () =>
+    Pubky.grantDelegationSupport(userPublicKey)
+  );
+}
+
 /** Return the confidential signed approval embedded in a V2 Grant credential. */
 export async function grantSignedApproval(
   sessionSecret: string
@@ -1282,16 +1265,6 @@ export async function signInGrantBlocking(
   return typedResult('signInGrantBlocking', async () =>
     parseNativeJson<GrantSessionInfo>(
       await Pubky.signInGrantBlocking(secretKey, clientId)
-    )
-  );
-}
-
-export async function signInCookieBlocking(
-  secretKey: string
-): Promise<Result<CookieSessionInfo>> {
-  return typedResult('signInCookieBlocking', async () =>
-    parseNativeJson<CookieSessionInfo>(
-      await Pubky.signInCookieBlocking(secretKey)
     )
   );
 }

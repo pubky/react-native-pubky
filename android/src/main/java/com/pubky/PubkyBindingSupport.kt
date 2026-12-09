@@ -244,6 +244,24 @@ internal object PubkyBridge {
                 code = "PUBKY_STATE"
                 value.put("kind", "state").put("message", error.details)
             }
+            is PubkyCoreException.CredentialRefresh -> {
+                code = "PUBKY_CREDENTIAL_REFRESH"
+                value.put("kind", "credentialRefresh")
+                val status = error.status
+                if (status != null) {
+                    value.put("status", status.toInt())
+                        .put("message", "Grant credential refresh failed with status $status")
+                } else {
+                    value.put("message", "Grant credential refresh failed")
+                }
+            }
+            is PubkyCoreException.Oversized -> {
+                code = "PUBKY_OVERSIZED"
+                value.put("kind", "oversized")
+                    .put("limit", error.limit.toString())
+                    .put("response", error.details)
+                    .put("message", "${error.details} exceeds the ${error.limit}-byte limit")
+            }
             is IllegalArgumentException, is org.json.JSONException -> {
                 code = "PUBKY_VALIDATION"
                 value.put("kind", "validation").put("message", error.message ?: error.toString())

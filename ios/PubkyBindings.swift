@@ -196,6 +196,21 @@ private enum PubkyBridge {
                 code = "PUBKY_STATE"
                 value["kind"] = "state"
                 value["message"] = details
+            case let .CredentialRefresh(status):
+                code = "PUBKY_CREDENTIAL_REFRESH"
+                value["kind"] = "credentialRefresh"
+                if let status {
+                    value["status"] = Int(status)
+                    value["message"] = "Grant credential refresh failed with status \(status)"
+                } else {
+                    value["message"] = "Grant credential refresh failed"
+                }
+            case let .Oversized(limit, details):
+                code = "PUBKY_OVERSIZED"
+                value["kind"] = "oversized"
+                value["limit"] = String(limit)
+                value["response"] = details
+                value["message"] = "\(details) exceeds the \(limit)-byte limit"
             }
         case let validation as PubkyBridgeValidationError:
             code = "PUBKY_VALIDATION"
@@ -546,6 +561,14 @@ extension Pubky {
         }
     }
 
+    @objc(grantDelegationSupport:withResolver:withRejecter:)
+    func grantDelegationSupport(_ userPublicKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do { resolve(try react_native_pubky.grantDelegationSupport(userPublicKey: userPublicKey)) }
+            catch { PubkyBridge.reject(error, operation: "grantDelegationSupport", reject: reject) }
+        }
+    }
+
     @objc(grantSignedApproval:withResolver:withRejecter:)
     func grantSignedApproval(_ sessionSecret: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
@@ -559,14 +582,6 @@ extension Pubky {
         Task {
             do { resolve(try react_native_pubky.signInGrantBlocking(secretKey: secretKey, clientId: clientId)) }
             catch { PubkyBridge.reject(error, operation: "signInGrantBlocking", reject: reject) }
-        }
-    }
-
-    @objc(signInCookieBlocking:withResolver:withRejecter:)
-    func signInCookieBlocking(_ secretKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
-        Task {
-            do { resolve(try react_native_pubky.signInCookieBlocking(secretKey: secretKey)) }
-            catch { PubkyBridge.reject(error, operation: "signInCookieBlocking", reject: reject) }
         }
     }
 
