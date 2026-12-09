@@ -62,9 +62,10 @@ Cookie sessions can no longer be created. Use the Grant methods instead:
 | `startCookieAuthFlow` | `startGrantAuthFlow` |
 | `awaitCookieAuthApproval` | `awaitGrantAuthApproval` |
 
-Storage paths and `list` results are now plain text, not percent-encoded.
-Decode values your app saved with an earlier version once, with
-`decodeURIComponent(saved)`. Don't decode new values.
+`list` now returns plain paths instead of percent-encoded ones. If your app
+saved entries from an earlier `list`, such as a cursor, decode them once with
+`decodeURIComponent`. Don't decode other saved paths, such as URLs your app
+built itself.
 
 ## Usage
 
@@ -150,24 +151,25 @@ grants. For these requests, `parseAuthUrl` and `parseDeepLink` return
 `kind: 'parent_grant'` with `client_id`, `client_public_key`,
 `ephemeral_public_key`, `relay`, and `capabilities`.
 
-Check the user's homeserver before showing consent:
+Check the user's homeserver before showing consent, then send only the
+selection the user approved. `e` shares the scope's encryption keys, including
+those of every file under a directory.
 
 ```ts
-import { grantDelegationSupport } from '@synonymdev/react-native-pubky';
+import {
+  authWithCapabilities,
+  grantDelegationSupport,
+} from '@synonymdev/react-native-pubky';
 
 const support = await grantDelegationSupport(userPublicKey);
-// 'supported', 'unsupported', or 'unknown' (the check failed; retry)
-```
+if (support.isErr() || support.value !== 'supported') {
+  // 'unsupported' needs a homeserver upgrade; 'unknown' or an error can be retried.
+  return;
+}
 
-Then approve the user's selection. `e` shares the scope's encryption keys,
-including those of every file under a directory:
-
-```ts
-// /pub/ and /priv/ storage, plus the /priv/ keys.
-await authWithCapabilities(url, secretKey, '/pub/:rw,/priv/:rwe');
-
-// /pub/ and /priv/ storage, no keys.
-await authWithCapabilities(url, secretKey, '/pub/:rw,/priv/:rw');
+// After consent: share the /priv/ keys only if the user agreed to.
+const approved = shareKeys ? '/pub/:rw,/priv/:rwe' : '/pub/:rw,/priv/:rw';
+await authWithCapabilities(url, secretKey, approved);
 ```
 
 The selection can't be empty and must fit in 4,096 bytes.

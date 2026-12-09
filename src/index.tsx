@@ -484,16 +484,9 @@ export async function signOut(sessionSecret: string): Promise<Result<string>> {
 export async function listGrants(
   sessionSecret: string
 ): Promise<Result<GrantInfo[]>> {
-  try {
-    const res = await Pubky.listGrants(sessionSecret);
-    const errorMessage = nativeResultError(res);
-    if (errorMessage) {
-      return err(errorMessage);
-    }
-    return ok(JSON.parse(res[1]));
-  } catch (e) {
-    return err(nativeErrorMessage(e));
-  }
+  return typedResult('listGrants', async () =>
+    parseNativeJson<GrantInfo[]>(await Pubky.listGrants(sessionSecret))
+  );
 }
 
 /** Revoke a grant. Revoking a `parent` also revokes its children. */
@@ -1313,10 +1306,10 @@ export async function startEventStream(
         if (body.subscriptionId !== subscriptionId) return;
         removeLocalStorageEventSubscription(subscriptionId);
         callbacks.onError?.(
-          new PubkyError(body.message ?? 'Event stream failed', {
-            kind: 'transport',
-            operation: 'startEventStream',
-          })
+          nativePubkyError(
+            body.message ?? 'Event stream failed',
+            'startEventStream'
+          )
         );
         Pubky.stopStorageEventStream(subscriptionId).catch(() => undefined);
       }

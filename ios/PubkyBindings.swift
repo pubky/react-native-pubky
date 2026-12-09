@@ -7,7 +7,7 @@ private struct PubkyBridgeValidationError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-private enum PubkyBridge {
+enum PubkyBridge {
     static func object(_ json: String) throws -> [String: Any] {
         guard let data = json.data(using: .utf8),
               let value = try JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -151,6 +151,11 @@ private enum PubkyBridge {
     }
 
     static func reject(_ error: Error, operation: String, reject: RCTPromiseRejectBlock) {
+        let (code, message) = errorPayload(error, operation: operation)
+        reject(code, message, error as NSError)
+    }
+
+    static func errorPayload(_ error: Error, operation: String) -> (code: String, message: String) {
         var code = "PUBKY_UNKNOWN"
         var value: [String: Any] = ["kind": "unknown", "operation": operation]
 
@@ -220,8 +225,7 @@ private enum PubkyBridge {
             value["message"] = String(describing: error)
         }
 
-        let message = (try? json(value)) ?? String(describing: error)
-        reject(code, message, error as NSError)
+        return (code, (try? json(value)) ?? String(describing: error))
     }
 }
 
@@ -309,11 +313,11 @@ private final class PubkyStorageEventListener: PubkyEventStreamListener {
         ])
     }
 
-    func onError(message: String) {
+    func onError(error: PubkyCoreError) {
         _ = bridgeState.removeEventStream(id: subscriptionId)
         pubky?.sendEvent(withName: "PubkyStorageEventError", body: [
             "subscriptionId": subscriptionId,
-            "message": message,
+            "message": PubkyBridge.errorPayload(error, operation: "startEventStream").message,
         ])
     }
 

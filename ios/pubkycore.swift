@@ -1846,7 +1846,7 @@ extension FfiConverterCallbackInterfaceEventListener: FfiConverter {
 
 public protocol PubkyEventStreamListener: AnyObject {
     func onEvent(event: PubkyStorageEvent)
-    func onError(message: String)
+    func onError(error: PubkyCoreError)
     func onComplete()
 }
 
@@ -1867,7 +1867,7 @@ private let foreignCallbackCallbackInterfacePubkyEventStreamListener: ForeignCal
         var reader = createReader(data: Data(bytes: argsData, count: Int(argsLen)))
         func makeCall() throws -> Int32 {
             try swiftCallbackInterface.onError(
-                message: FfiConverterString.read(from: &reader)
+                error: FfiConverterTypePubkyCoreError.read(from: &reader)
             )
             return UNIFFI_CALLBACK_SUCCESS
         }
@@ -2437,9 +2437,9 @@ public func list(url: String) -> [String] {
     )
 }
 
-public func listGrants(sessionSecret: String) -> [String] {
-    return try! FfiConverterSequenceString.lift(
-        try! rustCall {
+public func listGrants(sessionSecret: String) throws -> String {
+    return try FfiConverterString.lift(
+        rustCallWithError(FfiConverterTypePubkyCoreError.lift) {
             uniffi_pubkycore_fn_func_list_grants(
                 FfiConverterString.lower(sessionSecret), $0
             )
@@ -2984,7 +2984,7 @@ private var initializationResult: InitializationResult {
     if uniffi_pubkycore_checksum_func_list() != 43198 {
         return InitializationResult.apiChecksumMismatch
     }
-    if uniffi_pubkycore_checksum_func_list_grants() != 59792 {
+    if uniffi_pubkycore_checksum_func_list_grants() != 63175 {
         return InitializationResult.apiChecksumMismatch
     }
     if uniffi_pubkycore_checksum_func_mnemonic_phrase_to_keypair() != 45784 {
@@ -3137,7 +3137,7 @@ private var initializationResult: InitializationResult {
     if uniffi_pubkycore_checksum_method_pubkyeventstreamlistener_on_event() != 590 {
         return InitializationResult.apiChecksumMismatch
     }
-    if uniffi_pubkycore_checksum_method_pubkyeventstreamlistener_on_error() != 13809 {
+    if uniffi_pubkycore_checksum_method_pubkyeventstreamlistener_on_error() != 2030 {
         return InitializationResult.apiChecksumMismatch
     }
     if uniffi_pubkycore_checksum_method_pubkyeventstreamlistener_on_complete() != 17264 {

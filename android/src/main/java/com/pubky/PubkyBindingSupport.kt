@@ -204,6 +204,11 @@ internal object PubkyBridge {
         .toString()
 
     fun reject(error: Throwable, operation: String, promise: Promise) {
+        val (code, message) = errorPayload(error, operation)
+        promise.reject(code, message, error)
+    }
+
+    fun errorPayload(error: Throwable, operation: String): Pair<String, String> {
         var code = "PUBKY_UNKNOWN"
         val value = JSONObject().put("kind", "unknown").put("operation", operation)
 
@@ -269,6 +274,6 @@ internal object PubkyBridge {
             else -> value.put("message", error.message ?: error.toString())
         }
 
-        promise.reject(code, value.toString(), error)
+        return code to value.toString()
     }
 }

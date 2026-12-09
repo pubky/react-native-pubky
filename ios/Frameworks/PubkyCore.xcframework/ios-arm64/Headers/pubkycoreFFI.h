@@ -403,7 +403,7 @@ uint16_t uniffi_pubkycore_checksum_func_get_signup_token(void
     
 );
 uint16_t uniffi_pubkycore_checksum_func_grant_delegation_support(void
-
+    
 );
 uint16_t uniffi_pubkycore_checksum_func_grant_encryption_key_scopes(void
     

@@ -102,11 +102,11 @@ class PubkyModule(reactContext: ReactApplicationContext) :
                 .emit("PubkyStorageEvent", body)
         }
 
-        override fun onError(message: String) {
+        override fun onError(error: PubkyCoreException) {
             eventStreams.remove(subscriptionId)
             val body = Arguments.createMap().apply {
                 putString("subscriptionId", subscriptionId)
-                putString("message", message)
+                putString("message", PubkyBridge.errorPayload(error, "startEventStream").second)
             }
             reactApplicationContext
                 .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
@@ -416,23 +416,8 @@ class PubkyModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun listGrants(sessionSecret: String, promise: Promise) {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val result = listGrants(sessionSecret)
-                val array = Arguments.createArray().apply {
-                    result.forEach { pushString(it) }
-                }
-                withContext(Dispatchers.Main) {
-                    promise.resolve(array)
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    promise.reject("Error", e.message)
-                }
-            }
-        }
-    }
+    fun listGrants(sessionSecret: String, promise: Promise) =
+        runBinding("listGrants", promise) { uniffi.pubkycore.listGrants(sessionSecret) }
 
     @ReactMethod
     fun revokeGrant(sessionSecret: String, grantId: String, promise: Promise) {

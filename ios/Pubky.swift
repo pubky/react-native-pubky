@@ -215,12 +215,8 @@ class Pubky: RCTEventEmitter {
     @objc(listGrants:withResolver:withRejecter:)
     func listGrants(_ sessionSecret: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
-            do {
-                let result = try await react_native_pubky.listGrants(sessionSecret: sessionSecret)
-                resolve(result)
-            } catch {
-                reject("listGrants Error", "Failed to list grants", error)
-            }
+            do { resolve(try react_native_pubky.listGrants(sessionSecret: sessionSecret)) }
+            catch { PubkyBridge.reject(error, operation: "listGrants", reject: reject) }
         }
     }
 

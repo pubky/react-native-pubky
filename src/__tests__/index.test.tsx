@@ -43,6 +43,7 @@ jest.mock('react-native', () => {
     grantSignedApproval: jest.fn(async () => 'signed-approval'),
     grantDelegationSupport: jest.fn(async () => 'supported'),
     parseAuthUrl: jest.fn(),
+    listGrants: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
     startStorageEventStream: jest.fn(async () => undefined),
     stopStorageEventStream: jest.fn(async () => true),
@@ -83,6 +84,7 @@ import {
   grantDelegationSupport,
   grantEncryptionKeyScopes,
   grantSignedApproval,
+  listGrants,
   parseAuthUrl,
   publicList,
   publicStats,
@@ -106,6 +108,7 @@ const native = NativeModules.Pubky as {
   grantSignedApproval: jest.Mock;
   grantDelegationSupport: jest.Mock;
   parseAuthUrl: jest.Mock;
+  listGrants: jest.Mock;
   removeEventListener: jest.Mock;
   startStorageEventStream: jest.Mock;
   stopStorageEventStream: jest.Mock;
@@ -320,8 +323,8 @@ it('bridges grantDelegationSupport', async () => {
   expect(result.isOk() && result.value).toBe('supported');
 });
 
-it('decodes credentialRefresh and oversized errors', async () => {
-  native.publicList
+it('decodes credentialRefresh and oversized grant list errors', async () => {
+  native.listGrants
     .mockRejectedValueOnce(
       new Error(JSON.stringify({ kind: 'credentialRefresh', status: 401 }))
     )
@@ -335,8 +338,8 @@ it('decodes credentialRefresh and oversized errors', async () => {
       )
     );
 
-  const refresh = await publicList('pubky://user/pub/');
-  const oversized = await publicList('pubky://user/pub/');
+  const refresh = await listGrants('root-secret');
+  const oversized = await listGrants('root-secret');
 
   expect(refresh.isErr() && refresh.error).toMatchObject({
     kind: 'credentialRefresh',
@@ -346,5 +349,24 @@ it('decodes credentialRefresh and oversized errors', async () => {
     kind: 'oversized',
     limit: '18446744073709551615',
     response: 'grant list',
+  });
+});
+
+it('keeps the error kind of a failed event stream', async () => {
+  const onError = jest.fn();
+  const started = await startEventStream(
+    { users: [{ publicKey: 'user' }] },
+    { onEvent: jest.fn(), onError }
+  );
+  if (!started.isOk()) throw started.error;
+
+  emit('PubkyStorageEventError', {
+    subscriptionId: started.value.id,
+    message: JSON.stringify({ kind: 'oversized', limit: '65536' }),
+  });
+
+  expect(onError.mock.calls[0][0]).toMatchObject({
+    kind: 'oversized',
+    limit: '65536',
   });
 });
