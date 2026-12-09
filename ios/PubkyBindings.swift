@@ -649,6 +649,7 @@ extension Pubky {
                 let storageLock = try react_native_pubky.sessionLock(pathOrAddress: pathOrAddress, sessionSecret: sessionSecret, timeoutSeconds: timeout)
                 let id = UUID().uuidString
                 guard bridgeState.store(lock: storageLock, id: id) else {
+                    try? storageLock.unlock()
                     throw PubkyBridgeValidationError(message: "Native bridge was invalidated")
                 }
                 resolve(try PubkyBridge.lockInfo(id, storageLock.info()))

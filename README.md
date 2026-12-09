@@ -62,6 +62,11 @@ Cookie sessions can no longer be created. Use the Grant methods instead:
 | `startCookieAuthFlow` | `startGrantAuthFlow` |
 | `awaitCookieAuthApproval` | `awaitGrantAuthApproval` |
 
+`parseAuthUrl` and `parseDeepLink` now accept `parent_grant` links, which
+earlier versions rejected. If your code treats an unrecognized `kind` as a
+sign-in, handle `parent_grant` first. Otherwise `auth` approves the parent
+grant with every requested capability, including encryption keys.
+
 `list` now returns plain paths instead of percent-encoded ones. If your app
 saved entries from an earlier `list`, such as a cursor, decode them once with
 `decodeURIComponent`. Don't decode other saved paths, such as URLs your app

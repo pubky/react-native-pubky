@@ -46,8 +46,8 @@ class PubkyModule(reactContext: ReactApplicationContext) :
         nativeIds.forEach { nativeId ->
             runCatching { uniffi.pubkycore.stopEventStream(nativeId) }
         }
-        locks.forEach { storageLock ->
-            runCatching { storageLock.destroy() }
+        if (locks.isNotEmpty()) {
+            CoroutineScope(Dispatchers.IO).launch { locks.forEach { abandonLock(it) } }
         }
         super.invalidate()
     }
@@ -1092,7 +1092,7 @@ class PubkyModule(reactContext: ReactApplicationContext) :
             }
         }
         if (!registered) {
-            storageLock.destroy()
+            abandonLock(storageLock)
             throw IllegalStateException("Native bridge was invalidated")
         }
         PubkyBridge.lockInfo(id, storageLock.info())
@@ -1139,6 +1139,12 @@ class PubkyModule(reactContext: ReactApplicationContext) :
             }
             null
         }
+
+    // JavaScript can no longer release this lock, so unlock it now instead of waiting for the server timeout.
+    private fun abandonLock(storageLock: PubkyStorageLock) {
+        runCatching { storageLock.unlock() }
+        storageLock.destroy()
+    }
 
     companion object {
         const val NAME = "Pubky"

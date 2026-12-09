@@ -257,7 +257,7 @@ export type PubkyParentGrantAuthDetails = XCallbackDetails & {
   client_id: string;
   client_public_key: string;
   ephemeral_public_key: string;
-  // ponytail: lets un-narrowed code keep reading these as undefined.
+  // Lets un-narrowed code keep reading these as undefined.
   secret?: never;
   approval_format?: never;
   homeserver?: never;

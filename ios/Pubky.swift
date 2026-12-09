@@ -27,6 +27,11 @@ class Pubky: RCTEventEmitter {
         for nativeId in resources.eventStreamIds {
             _ = react_native_pubky.stopEventStream(subscriptionId: nativeId)
         }
+        // JavaScript can no longer release these locks, so unlock them now instead of waiting for the server timeout.
+        let locks = resources.storageLocks
+        if !locks.isEmpty {
+            Task { for storageLock in locks { try? storageLock.unlock() } }
+        }
         react_native_pubky.removeEventListener()
         super.invalidate()
     }

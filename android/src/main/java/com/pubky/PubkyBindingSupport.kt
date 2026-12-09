@@ -45,20 +45,18 @@ internal object PubkyBridge {
     }
 
     fun optionalBytes(value: JSONObject, key: String): ByteArray? =
-        optionalString(value, key)?.let {
-            try {
-                Base64.decode(it, Base64.DEFAULT)
-            } catch (error: IllegalArgumentException) {
-                throw IllegalArgumentException("$key must be valid base64", error)
-            }
-        }
+        optionalString(value, key)?.let { requiredBytes(it, key) }
 
-    fun requiredBytes(base64: String, field: String): ByteArray =
-        try {
-            Base64.decode(base64, Base64.DEFAULT)
+    fun requiredBytes(base64: String, field: String): ByteArray {
+        val bytes = try {
+            Base64.decode(base64, Base64.NO_WRAP)
         } catch (error: IllegalArgumentException) {
             throw IllegalArgumentException("$field must be valid base64", error)
         }
+        // Android's decoder skips invalid characters; reject anything that doesn't round-trip, like iOS.
+        require(Base64.encodeToString(bytes, Base64.NO_WRAP) == base64) { "$field must be valid base64" }
+        return bytes
+    }
 
     fun grantApprovalMode(value: JSONObject): GrantApprovalMode? =
         when (optionalString(value, "approvalFormat")) {
