@@ -7,7 +7,7 @@ private struct PubkyBridgeValidationError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-private enum PubkyBridge {
+enum PubkyBridge {
     static func object(_ json: String) throws -> [String: Any] {
         guard let data = json.data(using: .utf8),
               let value = try JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -151,6 +151,11 @@ private enum PubkyBridge {
     }
 
     static func reject(_ error: Error, operation: String, reject: RCTPromiseRejectBlock) {
+        let (code, message) = errorPayload(error, operation: operation)
+        reject(code, message, error as NSError)
+    }
+
+    static func errorPayload(_ error: Error, operation: String) -> (code: String, message: String) {
         var code = "PUBKY_UNKNOWN"
         var value: [String: Any] = ["kind": "unknown", "operation": operation]
 
@@ -196,6 +201,21 @@ private enum PubkyBridge {
                 code = "PUBKY_STATE"
                 value["kind"] = "state"
                 value["message"] = details
+            case let .CredentialRefresh(status):
+                code = "PUBKY_CREDENTIAL_REFRESH"
+                value["kind"] = "credentialRefresh"
+                if let status {
+                    value["status"] = Int(status)
+                    value["message"] = "Grant credential refresh failed with status \(status)"
+                } else {
+                    value["message"] = "Grant credential refresh failed"
+                }
+            case let .Oversized(limit, details):
+                code = "PUBKY_OVERSIZED"
+                value["kind"] = "oversized"
+                value["limit"] = String(limit)
+                value["response"] = details
+                value["message"] = "\(details) exceeds the \(limit)-byte limit"
             }
         case let validation as PubkyBridgeValidationError:
             code = "PUBKY_VALIDATION"
@@ -205,8 +225,7 @@ private enum PubkyBridge {
             value["message"] = String(describing: error)
         }
 
-        let message = (try? json(value)) ?? String(describing: error)
-        reject(code, message, error as NSError)
+        return (code, (try? json(value)) ?? String(describing: error))
     }
 }
 
@@ -294,11 +313,11 @@ private final class PubkyStorageEventListener: PubkyEventStreamListener {
         ])
     }
 
-    func onError(message: String) {
+    func onError(error: PubkyCoreError) {
         _ = bridgeState.removeEventStream(id: subscriptionId)
         pubky?.sendEvent(withName: "PubkyStorageEventError", body: [
             "subscriptionId": subscriptionId,
-            "message": message,
+            "message": PubkyBridge.errorPayload(error, operation: "startEventStream").message,
         ])
     }
 
@@ -546,6 +565,14 @@ extension Pubky {
         }
     }
 
+    @objc(grantDelegationSupport:withResolver:withRejecter:)
+    func grantDelegationSupport(_ userPublicKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do { resolve(try react_native_pubky.grantDelegationSupport(userPublicKey: userPublicKey)) }
+            catch { PubkyBridge.reject(error, operation: "grantDelegationSupport", reject: reject) }
+        }
+    }
+
     @objc(grantSignedApproval:withResolver:withRejecter:)
     func grantSignedApproval(_ sessionSecret: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
@@ -559,14 +586,6 @@ extension Pubky {
         Task {
             do { resolve(try react_native_pubky.signInGrantBlocking(secretKey: secretKey, clientId: clientId)) }
             catch { PubkyBridge.reject(error, operation: "signInGrantBlocking", reject: reject) }
-        }
-    }
-
-    @objc(signInCookieBlocking:withResolver:withRejecter:)
-    func signInCookieBlocking(_ secretKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
-        Task {
-            do { resolve(try react_native_pubky.signInCookieBlocking(secretKey: secretKey)) }
-            catch { PubkyBridge.reject(error, operation: "signInCookieBlocking", reject: reject) }
         }
     }
 
@@ -630,6 +649,7 @@ extension Pubky {
                 let storageLock = try react_native_pubky.sessionLock(pathOrAddress: pathOrAddress, sessionSecret: sessionSecret, timeoutSeconds: timeout)
                 let id = UUID().uuidString
                 guard bridgeState.store(lock: storageLock, id: id) else {
+                    try? storageLock.unlock()
                     throw PubkyBridgeValidationError(message: "Native bridge was invalidated")
                 }
                 resolve(try PubkyBridge.lockInfo(id, storageLock.info()))

@@ -41,9 +41,13 @@ jest.mock('react-native', () => {
     grantEncryptionKeyScopes: jest.fn(async () => ['/priv/example/']),
     deriveGrantEncryptionKey: jest.fn(async () => 'ZW5jcnlwdGlvbi1rZXk='),
     grantSignedApproval: jest.fn(async () => 'signed-approval'),
+    grantDelegationSupport: jest.fn(async () => 'supported'),
+    parseAuthUrl: jest.fn(),
+    listGrants: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
     startStorageEventStream: jest.fn(async () => undefined),
     stopStorageEventStream: jest.fn(async () => true),
+    stopAllStorageEventStreams: jest.fn(async () => '0'),
     switchNetwork: jest.fn(async () => ['false', '']),
   };
 
@@ -78,13 +82,17 @@ import {
   configureClient,
   createCustomGrantProof,
   deriveGrantEncryptionKey,
+  grantDelegationSupport,
   grantEncryptionKeyScopes,
   grantSignedApproval,
+  listGrants,
+  parseAuthUrl,
   publicList,
   publicStats,
   removeEventListener,
   startGrantAuthFlowWithConfig,
   startEventStream,
+  stopAllEventStreams,
   switchNetwork,
   verifyCustomGrantProof,
 } from '../index';
@@ -100,6 +108,9 @@ const native = NativeModules.Pubky as {
   grantEncryptionKeyScopes: jest.Mock;
   deriveGrantEncryptionKey: jest.Mock;
   grantSignedApproval: jest.Mock;
+  grantDelegationSupport: jest.Mock;
+  parseAuthUrl: jest.Mock;
+  listGrants: jest.Mock;
   removeEventListener: jest.Mock;
   startStorageEventStream: jest.Mock;
   stopStorageEventStream: jest.Mock;
@@ -228,6 +239,36 @@ it('routes storage events with nullable hashes to only the matching subscription
   );
 });
 
+it('stops only the stream that was still opening during stop-all', async () => {
+  const opening = Promise.withResolvers<void>();
+  native.startStorageEventStream.mockReturnValueOnce(opening.promise);
+  const config = { users: [{ publicKey: 'user' }] };
+  const pending = startEventStream(config, { onEvent: jest.fn() });
+
+  const stopped = await stopAllEventStreams();
+  if (stopped.isErr()) throw stopped.error;
+  expect(native.stopStorageEventStream).not.toHaveBeenCalled();
+
+  const onEvent = jest.fn();
+  const current = await startEventStream(config, { onEvent });
+  if (current.isErr()) throw current.error;
+
+  opening.resolve();
+  const late = await pending;
+  if (late.isErr()) throw late.error;
+  expect(native.stopStorageEventStream.mock.calls).toEqual([[late.value.id]]);
+
+  const event: PubkyStorageEvent = {
+    eventType: 'DEL',
+    resource: '/pub/example',
+    cursor: '1',
+    contentHash: null,
+  };
+  emit('PubkyStorageEvent', { subscriptionId: current.value.id, event });
+  expect(onEvent).toHaveBeenCalledWith(event);
+  await current.value.remove();
+});
+
 it('removes the native legacy listener as well as JavaScript listeners', async () => {
   const result = await removeEventListener();
   expect(result.isOk()).toBe(true);
@@ -284,4 +325,80 @@ it('bridges Pubky 0.16 Grant proof and encryption-key APIs', async () => {
   expect(scopes.isOk() && scopes.value).toEqual(['/priv/example/']);
   expect(key.isOk() && key.value).toBe('ZW5jcnlwdGlvbi1rZXk=');
   expect(approval.isOk() && approval.value).toBe('signed-approval');
+});
+
+it('narrows parent grant requests', async () => {
+  native.parseAuthUrl.mockResolvedValueOnce([
+    'false',
+    JSON.stringify({
+      kind: 'parent_grant',
+      relay: 'http://localhost:15412/inbox',
+      capabilities: [{ path: '/priv/', permission: 'rwe' }],
+      client_id: 'pubky-accounts',
+      client_public_key: 'holder-key',
+      ephemeral_public_key: 'epk',
+    }),
+  ]);
+
+  const parsed = await parseAuthUrl('pubkyauth://parent_grant?...');
+  if (parsed.isErr() || parsed.value.kind !== 'parent_grant') {
+    throw new Error('expected a parent grant');
+  }
+  expect(parsed.value.client_public_key).toBe('holder-key');
+  expect(parsed.value.secret).toBeUndefined();
+});
+
+it('bridges grantDelegationSupport', async () => {
+  const result = await grantDelegationSupport('user-key');
+
+  expect(native.grantDelegationSupport).toHaveBeenCalledWith('user-key');
+  expect(result.isOk() && result.value).toBe('supported');
+});
+
+it('decodes credentialRefresh and oversized grant list errors', async () => {
+  native.listGrants
+    .mockRejectedValueOnce(
+      new Error(JSON.stringify({ kind: 'credentialRefresh', status: 401 }))
+    )
+    .mockRejectedValueOnce(
+      new Error(
+        JSON.stringify({
+          kind: 'oversized',
+          limit: '18446744073709551615',
+          response: 'grant list',
+        })
+      )
+    );
+
+  const refresh = await listGrants('root-secret');
+  const oversized = await listGrants('root-secret');
+
+  expect(refresh.isErr() && refresh.error).toMatchObject({
+    kind: 'credentialRefresh',
+    status: 401,
+  });
+  expect(oversized.isErr() && oversized.error).toMatchObject({
+    kind: 'oversized',
+    limit: '18446744073709551615',
+    response: 'grant list',
+  });
+});
+
+it('keeps the error kind of a failed event stream', async () => {
+  const onError = jest.fn();
+  const started = await startEventStream(
+    { users: [{ publicKey: 'user' }] },
+    { onEvent: jest.fn(), onError }
+  );
+  if (!started.isOk()) throw started.error;
+
+  emit('PubkyStorageEventError', {
+    subscriptionId: started.value.id,
+    message: JSON.stringify({ kind: 'oversized', limit: '65536' }),
+  });
+
+  expect(onError.mock.calls[0][0]).toMatchObject({
+    kind: 'oversized',
+    limit: '65536',
+  });
 });

@@ -45,20 +45,18 @@ internal object PubkyBridge {
     }
 
     fun optionalBytes(value: JSONObject, key: String): ByteArray? =
-        optionalString(value, key)?.let {
-            try {
-                Base64.decode(it, Base64.DEFAULT)
-            } catch (error: IllegalArgumentException) {
-                throw IllegalArgumentException("$key must be valid base64", error)
-            }
-        }
+        optionalString(value, key)?.let { requiredBytes(it, key) }
 
-    fun requiredBytes(base64: String, field: String): ByteArray =
-        try {
-            Base64.decode(base64, Base64.DEFAULT)
+    fun requiredBytes(base64: String, field: String): ByteArray {
+        val bytes = try {
+            Base64.decode(base64, Base64.NO_WRAP)
         } catch (error: IllegalArgumentException) {
             throw IllegalArgumentException("$field must be valid base64", error)
         }
+        // Android's decoder skips invalid characters; reject anything that doesn't round-trip, like iOS.
+        require(Base64.encodeToString(bytes, Base64.NO_WRAP) == base64) { "$field must be valid base64" }
+        return bytes
+    }
 
     fun grantApprovalMode(value: JSONObject): GrantApprovalMode? =
         when (optionalString(value, "approvalFormat")) {
@@ -204,6 +202,11 @@ internal object PubkyBridge {
         .toString()
 
     fun reject(error: Throwable, operation: String, promise: Promise) {
+        val (code, message) = errorPayload(error, operation)
+        promise.reject(code, message, error)
+    }
+
+    fun errorPayload(error: Throwable, operation: String): Pair<String, String> {
         var code = "PUBKY_UNKNOWN"
         val value = JSONObject().put("kind", "unknown").put("operation", operation)
 
@@ -244,6 +247,24 @@ internal object PubkyBridge {
                 code = "PUBKY_STATE"
                 value.put("kind", "state").put("message", error.details)
             }
+            is PubkyCoreException.CredentialRefresh -> {
+                code = "PUBKY_CREDENTIAL_REFRESH"
+                value.put("kind", "credentialRefresh")
+                val status = error.status
+                if (status != null) {
+                    value.put("status", status.toInt())
+                        .put("message", "Grant credential refresh failed with status $status")
+                } else {
+                    value.put("message", "Grant credential refresh failed")
+                }
+            }
+            is PubkyCoreException.Oversized -> {
+                code = "PUBKY_OVERSIZED"
+                value.put("kind", "oversized")
+                    .put("limit", error.limit.toString())
+                    .put("response", error.details)
+                    .put("message", "${error.details} exceeds the ${error.limit}-byte limit")
+            }
             is IllegalArgumentException, is org.json.JSONException -> {
                 code = "PUBKY_VALIDATION"
                 value.put("kind", "validation").put("message", error.message ?: error.toString())
@@ -251,6 +272,6 @@ internal object PubkyBridge {
             else -> value.put("message", error.message ?: error.toString())
         }
 
-        promise.reject(code, value.toString(), error)
+        return code to value.toString()
     }
 }
