@@ -47,6 +47,7 @@ jest.mock('react-native', () => {
     removeEventListener: jest.fn(async () => undefined),
     startStorageEventStream: jest.fn(async () => undefined),
     stopStorageEventStream: jest.fn(async () => true),
+    stopAllStorageEventStreams: jest.fn(async () => '0'),
     switchNetwork: jest.fn(async () => ['false', '']),
   };
 
@@ -91,6 +92,7 @@ import {
   removeEventListener,
   startGrantAuthFlowWithConfig,
   startEventStream,
+  stopAllEventStreams,
   switchNetwork,
   verifyCustomGrantProof,
 } from '../index';
@@ -235,6 +237,36 @@ it('routes storage events with nullable hashes to only the matching subscription
     }),
     started.value.id
   );
+});
+
+it('stops only the stream that was still opening during stop-all', async () => {
+  const opening = Promise.withResolvers<void>();
+  native.startStorageEventStream.mockReturnValueOnce(opening.promise);
+  const config = { users: [{ publicKey: 'user' }] };
+  const pending = startEventStream(config, { onEvent: jest.fn() });
+
+  const stopped = await stopAllEventStreams();
+  if (stopped.isErr()) throw stopped.error;
+  expect(native.stopStorageEventStream).not.toHaveBeenCalled();
+
+  const onEvent = jest.fn();
+  const current = await startEventStream(config, { onEvent });
+  if (current.isErr()) throw current.error;
+
+  opening.resolve();
+  const late = await pending;
+  if (late.isErr()) throw late.error;
+  expect(native.stopStorageEventStream.mock.calls).toEqual([[late.value.id]]);
+
+  const event: PubkyStorageEvent = {
+    eventType: 'DEL',
+    resource: '/pub/example',
+    cursor: '1',
+    contentHash: null,
+  };
+  emit('PubkyStorageEvent', { subscriptionId: current.value.id, event });
+  expect(onEvent).toHaveBeenCalledWith(event);
+  await current.value.remove();
 });
 
 it('removes the native legacy listener as well as JavaScript listeners', async () => {

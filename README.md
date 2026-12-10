@@ -45,12 +45,12 @@ npm install @synonymdev/react-native-pubky
 - [x] Client configuration and network switching: Configure testnet, request/read timeouts, pooling, error limits, and user-agent metadata.
 - [x] Binary storage APIs: Public and authenticated reads, writes, deletes, existence checks, metadata, and paginated listings.
 - [x] Configurable Grant flows: Sign-in/sign-up configuration, persistence, restoration, polling, cancellation, and blocking sign-in.
-- [x] Pubky 0.16 Grant features: Signed approvals, scoped encryption keys, and custom offline-verifiable proofs.
+- [x] Grant APIs support signed approvals, scoped encryption keys, and custom proofs you can verify offline.
 - [x] Storage event streams: Subscribe to public or private PUT/DEL events and stop individual or all subscriptions.
 - [x] WebDAV storage locks: Acquire, refresh, write/delete with, and release authenticated locks.
 - [x] Typed Pubky errors: Inspect error kind, operation, HTTP status, retryability, authentication expiry, and response size limits.
 
-## Upgrade to the SDK 0.20 bindings
+## Upgrade an existing app
 
 Cookie sessions can no longer be created. Use the Grant methods instead:
 
@@ -67,18 +67,21 @@ earlier versions rejected. If your code treats an unrecognized `kind` as a
 sign-in, handle `parent_grant` first. Otherwise `auth` approves the parent
 grant with every requested capability, including encryption keys.
 
-`list` now returns plain paths instead of percent-encoded ones. If your app
-saved entries from an earlier `list`, such as a cursor, decode them once with
-`decodeURIComponent`. Don't decode other saved paths, such as URLs your app
-built itself.
+Storage APIs return plain-text paths. If your app saved output from bindings
+that returned percent-encoded paths, decode the path portion of these values
+once with `decodeURIComponent` during migration.
+
+- Entries from `list`, `publicList`, or `sessionList`
+- Pagination cursors (`nextCursor`) from `publicList` or `sessionList`
+- Storage event addresses (`resource`)
+
+Use plain-text SDK paths and URLs your app constructed as-is.
 
 ## Usage
 
 `signUp`, `signIn`, `startAuthFlow`, and `awaitAuthApproval` are Grant-auth aliases. Use the explicit `*Grant` names when the distinction matters.
 
-### Pubky 0.16 client APIs
-
-The complete high-level Pubky 0.16 client surface is exposed on both Android and iOS:
+### Client APIs for Android and iOS
 
 - `configureClient` and `switchNetwork` control the shared native client.
 - `publicGetBytes`, `publicExists`, `publicStats`, and `publicList` read public storage.

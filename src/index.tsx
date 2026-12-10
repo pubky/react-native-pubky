@@ -1331,6 +1331,10 @@ export async function startEventStream(
       JSON.stringify({ paths: [], live: false, reverse: false, ...config }),
       subscriptionId
     );
+    // A stop can remove the listeners before the native stream registers.
+    if (!storageEventSubscriptions.has(subscriptionId)) {
+      await Pubky.stopStorageEventStream(subscriptionId);
+    }
     return {
       id: subscriptionId,
       remove: () => stopEventStream(subscriptionId),
