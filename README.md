@@ -13,7 +13,8 @@ npm install @synonymdev/react-native-pubky
 ### Implemented Methods
 
 - [x] [auth](#auth): Approve all requested authentication capabilities.
-- [x] [authWithCapabilities](#authWithCapabilities): Approve a user-selected capability subset.
+- [x] [authWithCapabilities](#authWithCapabilities): Approve a user-selected capability subset, including [parent grants](#parentGrants).
+- [x] [grantDelegationSupport](#parentGrants): Check whether a user's homeserver supports parent and child grants.
 - [x] [parseAuthUrl](#parseAuthUrl): Method to decode an authUrl.
 - [x] [publish](#publish): Functionality to publish content.
 - [x] [resolve](#resolve): Functionality to resolve content.
@@ -21,12 +22,12 @@ npm install @synonymdev/react-native-pubky
 - [x] [resolveHttps](#resolveHttps): Resolve HTTPS records.
 - [x] [getSignupToken](#getSignupToken): Get a signup token from a homeserver with admin credentials.
 - [x] [signUp](#signUp): Grant sign-up to a homeserver and update Pkarr accordingly, with optional signup token support.
-- [x] signUpGrant / signUpCookie: Explicit Grant and legacy cookie sign-up methods.
+- [x] signUpGrant: Explicit Grant sign-up method.
 - [x] [republishHomeserver](#republishHomeserver): Republish homeserver information to the DHT.
 - [x] [signIn](#signIn): Grant sign-in to a homeserver.
-- [x] signInGrant / signInCookie: Explicit Grant and legacy cookie sign-in methods.
+- [x] signInGrant: Explicit Grant sign-in method.
 - [x] [signOut](#signOut): Sign-out from a homeserver.
-- [x] [listGrants](#listGrants) / [revokeGrant](#revokeGrant): List and revoke account grants using a root-capability session.
+- [x] [listGrants](#listGrants) / [revokeGrant](#revokeGrant): List and revoke direct, parent and child grants using a root-capability session.
 - [x] [put](#put): Upload a small payload to a given path.
 - [x] [get](#get): Download a small payload from a given path relative to a pubky author.
 - [x] [list](#list): Returns a list of Pubky URLs of the files in the path of the `url` provided.
@@ -38,25 +39,49 @@ npm install @synonymdev/react-native-pubky
 - [x] [getHomeserver](#getHomeserver): Get homeserver URL from a public key.
 - [x] [startAuthFlow](#startAuthFlow): Start a Grant authentication flow with requested capabilities.
 - [x] [awaitAuthApproval](#awaitAuthApproval): Await approval of a pending Grant auth flow.
-- [x] startGrantAuthFlow / startCookieAuthFlow: Explicit Grant and legacy cookie auth-flow methods.
-- [x] awaitGrantAuthApproval / awaitCookieAuthApproval: Await explicit Grant and legacy cookie auth flows.
+- [x] startGrantAuthFlow / awaitGrantAuthApproval: Explicit Grant auth-flow methods.
 - [x] [putWithSession](#putWithSession): Upload content to a path using session-based authentication.
 - [x] [deleteWithSession](#deleteWithSession): Delete content at a path using session-based authentication.
 - [x] Client configuration and network switching: Configure testnet, request/read timeouts, pooling, error limits, and user-agent metadata.
 - [x] Binary storage APIs: Public and authenticated reads, writes, deletes, existence checks, metadata, and paginated listings.
 - [x] Configurable Grant flows: Sign-in/sign-up configuration, persistence, restoration, polling, cancellation, and blocking sign-in.
-- [x] Pubky 0.16 Grant features: Signed approvals, scoped encryption keys, and custom offline-verifiable proofs.
+- [x] Grant APIs support signed approvals, scoped encryption keys, and custom proofs you can verify offline.
 - [x] Storage event streams: Subscribe to public or private PUT/DEL events and stop individual or all subscriptions.
 - [x] WebDAV storage locks: Acquire, refresh, write/delete with, and release authenticated locks.
-- [x] Typed Pubky errors: Inspect error kind, operation, HTTP status, retryability, and authentication expiry.
+- [x] Typed Pubky errors: Inspect error kind, operation, HTTP status, retryability, authentication expiry, and response size limits.
+
+## Upgrade an existing app
+
+Cookie sessions can no longer be created. Use the Grant methods instead:
+
+| Removed | Use |
+| --- | --- |
+| `signUpCookie` | `signUpGrant` |
+| `signInCookie` | `signInGrant` |
+| `signInCookieBlocking` | `signInGrantBlocking` |
+| `startCookieAuthFlow` | `startGrantAuthFlow` |
+| `awaitCookieAuthApproval` | `awaitGrantAuthApproval` |
+
+`parseAuthUrl` and `parseDeepLink` now accept `parent_grant` links, which
+earlier versions rejected. If your code treats an unrecognized `kind` as a
+sign-in, handle `parent_grant` first. Otherwise `auth` approves the parent
+grant with every requested capability, including encryption keys.
+
+Storage APIs return plain-text paths. If your app saved output from bindings
+that returned percent-encoded paths, decode the path portion of these values
+once with `decodeURIComponent` during migration.
+
+- Entries from `list`, `publicList`, or `sessionList`
+- Pagination cursors (`nextCursor`) from `publicList` or `sessionList`
+- Storage event addresses (`resource`)
+
+Use plain-text SDK paths and URLs your app constructed as-is.
 
 ## Usage
 
-`signUp`, `signIn`, `startAuthFlow`, and `awaitAuthApproval` are Grant-auth aliases. Use the explicit `*Grant` names when the distinction matters. Legacy cookie auth is still exposed through the explicit `*Cookie` methods because the native binding mirrors upstream `pubky`, but cookie auth is deprecated upstream.
+`signUp`, `signIn`, `startAuthFlow`, and `awaitAuthApproval` are Grant-auth aliases. Use the explicit `*Grant` names when the distinction matters.
 
-### Pubky 0.16 client APIs
-
-The complete high-level Pubky 0.16 client surface is exposed on both Android and iOS:
+### Client APIs for Android and iOS
 
 - `configureClient` and `switchNetwork` control the shared native client.
 - `publicGetBytes`, `publicExists`, `publicStats`, and `publicList` read public storage.
@@ -64,13 +89,13 @@ The complete high-level Pubky 0.16 client surface is exposed on both Android and
 - `startGrantAuthFlowWithConfig`, `saveGrantAuthFlow`, `restoreGrantAuthFlow`, `pollGrantAuthFlow`, `awaitGrantAuthFlow`, and `cancelGrantAuthFlow` support configurable and resumable Grant flows.
 - `createCustomGrantProof` and `verifyCustomGrantProof` create and verify application-defined Grant proofs locally.
 - `grantEncryptionKeyScopes`, `deriveGrantEncryptionKey`, and `grantSignedApproval` expose signed-approval key material.
-- `signInGrantBlocking` and `signInCookieBlocking` provide blocking sign-in when that execution model is appropriate.
+- `signInGrantBlocking` provides blocking sign-in when that execution model is appropriate.
 - `startEventStream`, `stopEventStream`, and `stopAllEventStreams` manage live storage events.
 - `acquireStorageLock`, `refreshStorageLock`, `putWithStorageLock`, `deleteWithStorageLock`, and `releaseStorageLock` manage WebDAV locks. Releasing consumes the local handle even if the server-side unlock fails; the server lock can then remain active until its timeout expires.
 
 Grant-flow persistence and cancellation are available while driving a flow with `pollGrantAuthFlow`. Once `awaitGrantAuthFlow` starts waiting, the native flow is owned by that pending call and cannot be saved or cancelled. Use polling when an application needs resumability or cancellation.
 
-Binary values cross the React Native bridge as standard padded base64 strings. Unsigned 64-bit values are returned as decimal strings so JavaScript does not lose precision. New client APIs return `PubkyError` on failure; use its `kind`, `operation`, `status`, `retryable`, and `expired` fields for structured handling.
+Binary values cross the React Native bridge as standard padded base64 strings. Unsigned 64-bit values are returned as decimal strings so JavaScript does not lose precision. New client APIs return `PubkyError` on failure; use its `kind`, `operation`, `status`, `retryable`, `expired`, `limit`, and `response` fields for structured handling.
 
 ```ts
 import {
@@ -113,9 +138,9 @@ console.log(authRes.value);
 
 Use `authWithCapabilities` when the user approves only part of an app's
 request. `approvedCapabilities` uses Pubky's comma-separated
-`scope:actions` format. It can be an empty string to authenticate without
-granting capabilities; the SDK rejects selections outside the original
-request.
+`scope:actions` format; the SDK rejects selections outside the original
+request. An empty string authenticates without capabilities, except for
+[parent grants](#parentGrants).
 
 ```js
 import { authWithCapabilities } from '@synonymdev/react-native-pubky';
@@ -126,6 +151,36 @@ const authRes = await authWithCapabilities(
   '/pub/example/:r'
 );
 ```
+
+### <a name="parentGrants"></a>Approve a parent grant
+
+A parent grant lets a holder, such as Pubky Accounts, sign in apps with child
+grants. For these requests, `parseAuthUrl` and `parseDeepLink` return
+`kind: 'parent_grant'` with `client_id`, `client_public_key`,
+`ephemeral_public_key`, `relay`, and `capabilities`.
+
+Check the user's homeserver before showing consent, then send only the
+selection the user approved. `e` shares the scope's encryption keys, including
+those of every file under a directory.
+
+```ts
+import {
+  authWithCapabilities,
+  grantDelegationSupport,
+} from '@synonymdev/react-native-pubky';
+
+const support = await grantDelegationSupport(userPublicKey);
+if (support.isErr() || support.value !== 'supported') {
+  // 'unsupported' needs a homeserver upgrade; 'unknown' or an error can be retried.
+  return;
+}
+
+// After consent: share the /priv/ keys only if the user agreed to.
+const approved = shareKeys ? '/pub/:rw,/priv/:rwe' : '/pub/:rw,/priv/:rw';
+await authWithCapabilities(url, secretKey, approved);
+```
+
+The selection can't be empty and must fit in 4,096 bytes.
 
 ### <a name="parseAuthUrl"></a>parseAuthUrl
 
@@ -318,7 +373,7 @@ console.log('Signup Token:', getSignupTokenRes.value);
 ### <a name="signUp"></a>signUp
 
 ```js
-import { signUp, signUpCookie } from '@synonymdev/react-native-pubky';
+import { signUp } from '@synonymdev/react-native-pubky';
 
 // Standard signup
 const signUpRes = await signUp(
@@ -345,17 +400,6 @@ if (signUpWithTokenRes.isErr()) {
   return;
 }
 console.log(signUpWithTokenRes.value);
-
-const cookieSignUpRes = await signUpCookie(
-  'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', // Secret
-  'pubky://8pinxxgqs41n4aididenw5apqp1urfmzdztr8jt4abrkdn435ewo', // Homeserver
-  undefined // Optional signup token
-);
-if (cookieSignUpRes.isErr()) {
-  console.log(cookieSignUpRes.error.message);
-  return;
-}
-console.log(cookieSignUpRes.value); // { pubky, capabilities, session_secret }
 ```
 
 ### <a name="republishHomeserver"></a>republishHomeserver
@@ -377,7 +421,7 @@ console.log(republishRes.value); // "Homeserver republished successfully"
 ### <a name="signIn"></a>signIn
 
 ```js
-import { signIn, signInCookie } from '@synonymdev/react-native-pubky';
+import { signIn } from '@synonymdev/react-native-pubky';
 
 const signInRes = await signIn(
   'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', // Secret Key
@@ -388,15 +432,6 @@ if (signInRes.isErr()) {
   return;
 }
 console.log(signInRes.value);
-
-const cookieSignInRes = await signInCookie(
-  'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' // Secret Key
-);
-if (cookieSignInRes.isErr()) {
-  console.log(cookieSignInRes.error.message);
-  return;
-}
-console.log(cookieSignInRes.value); // { pubky, capabilities, session_secret }
 ```
 
 ### <a name="getHomeserver"></a>getHomeserver
@@ -431,7 +466,7 @@ console.log(signOutRes.value);
 
 ### <a name="listGrants"></a>listGrants
 
-List the grants authorized for an account using a root-capability session. Each entry contains the grant ID needed by `revokeGrant`.
+List the grants authorized for an account using a root-capability session. Each entry contains the grant ID needed by `revokeGrant` and a `kind`: `direct`, `parent`, or `child`. A child's `parent_id` is its parent's `grant_id`. A parent appears after its holder issues a child grant or reconnects.
 
 ```js
 import { listGrants } from '@synonymdev/react-native-pubky';
@@ -448,6 +483,8 @@ console.log(grantsRes.value);
 //   grant_id: '01K...',
 //   client_id: 'com.example.app',
 //   capabilities: '/priv/example/:rw',
+//   kind: 'child',
+//   parent_id: '01K...',
 //   issued_at: 1750000000,
 //   expires_at: 1750003600
 // }]
@@ -455,7 +492,7 @@ console.log(grantsRes.value);
 
 ### <a name="revokeGrant"></a>revokeGrant
 
-Revoke a grant by passing a `grant_id` returned by `listGrants`. A Grant session also exposes its own ID as `GrantSessionInfo.grant_id`; exclude that ID when presenting revocable grants so the caller does not revoke its management session.
+Revoke a grant by passing a `grant_id` returned by `listGrants`. A Grant session also exposes its own ID as `GrantSessionInfo.grant_id`; exclude that ID when presenting revocable grants so the caller does not revoke its management session. Revoking a parent also revokes its children. Revocation can't take back encryption keys the holder already received.
 
 ```js
 import { listGrants, revokeGrant } from '@synonymdev/react-native-pubky';
@@ -524,10 +561,7 @@ console.log(decryptRecoveryFileRes.value);
 Start a Grant authentication flow with requested capabilities. Returns a URL to present to the user for approval.
 
 ```js
-import {
-  startAuthFlow,
-  startCookieAuthFlow,
-} from '@synonymdev/react-native-pubky';
+import { startAuthFlow } from '@synonymdev/react-native-pubky';
 
 const startRes = await startAuthFlow('/pub/att.app/:rw', 'my-app.example');
 if (startRes.isErr()) {
@@ -535,13 +569,6 @@ if (startRes.isErr()) {
   return;
 }
 console.log(startRes.value); // Auth URL to present to user
-
-const cookieStartRes = await startCookieAuthFlow('/pub/att.app/:rw');
-if (cookieStartRes.isErr()) {
-  console.log(cookieStartRes.error.message);
-  return;
-}
-console.log(cookieStartRes.value); // Legacy cookie auth URL
 ```
 
 ### <a name="awaitAuthApproval"></a>awaitAuthApproval
@@ -549,10 +576,7 @@ console.log(cookieStartRes.value); // Legacy cookie auth URL
 Await approval of a pending Ring auth flow. Returns session info upon approval.
 
 ```js
-import {
-  awaitAuthApproval,
-  awaitCookieAuthApproval,
-} from '@synonymdev/react-native-pubky';
+import { awaitAuthApproval } from '@synonymdev/react-native-pubky';
 
 const approvalRes = await awaitAuthApproval();
 if (approvalRes.isErr()) {
@@ -571,13 +595,6 @@ console.log(approvalRes.value);
 //   created_at,
 //   grant_secret
 // }
-
-const cookieApprovalRes = await awaitCookieAuthApproval();
-if (cookieApprovalRes.isErr()) {
-  console.log(cookieApprovalRes.error.message);
-  return;
-}
-console.log(cookieApprovalRes.value); // { pubky, capabilities, session_secret }
 ```
 
 ### <a name="putWithSession"></a>putWithSession

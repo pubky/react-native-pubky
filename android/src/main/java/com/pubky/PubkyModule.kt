@@ -46,8 +46,8 @@ class PubkyModule(reactContext: ReactApplicationContext) :
         nativeIds.forEach { nativeId ->
             runCatching { uniffi.pubkycore.stopEventStream(nativeId) }
         }
-        locks.forEach { storageLock ->
-            runCatching { storageLock.destroy() }
+        if (locks.isNotEmpty()) {
+            CoroutineScope(Dispatchers.IO).launch { locks.forEach { abandonLock(it) } }
         }
         super.invalidate()
     }
@@ -102,11 +102,11 @@ class PubkyModule(reactContext: ReactApplicationContext) :
                 .emit("PubkyStorageEvent", body)
         }
 
-        override fun onError(message: String) {
+        override fun onError(error: PubkyCoreException) {
             eventStreams.remove(subscriptionId)
             val body = Arguments.createMap().apply {
                 putString("subscriptionId", subscriptionId)
-                putString("message", message)
+                putString("message", PubkyBridge.errorPayload(error, "startEventStream").second)
             }
             reactApplicationContext
                 .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
@@ -340,25 +340,6 @@ class PubkyModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun signUpCookie(secretKey: String, homeserver: String, signupToken: String?, promise: Promise) {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val result = signUpCookie(secretKey, homeserver, signupToken)
-                val array = Arguments.createArray().apply {
-                    result.forEach { pushString(it) }
-                }
-                withContext(Dispatchers.Main) {
-                    promise.resolve(array)
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    promise.reject("Error", e.message)
-                }
-            }
-        }
-    }
-
-    @ReactMethod
     fun republishHomeserver(secretKey: String, homeserver: String, promise: Promise) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -416,25 +397,6 @@ class PubkyModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun signInCookie(secretKey: String, promise: Promise) {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val result = signInCookie(secretKey)
-                val array = Arguments.createArray().apply {
-                    result.forEach { pushString(it) }
-                }
-                withContext(Dispatchers.Main) {
-                    promise.resolve(array)
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    promise.reject("Error", e.message)
-                }
-            }
-        }
-    }
-
-    @ReactMethod
     fun signOut(sessionSecret: String, promise: Promise) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -454,23 +416,8 @@ class PubkyModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun listGrants(sessionSecret: String, promise: Promise) {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val result = listGrants(sessionSecret)
-                val array = Arguments.createArray().apply {
-                    result.forEach { pushString(it) }
-                }
-                withContext(Dispatchers.Main) {
-                    promise.resolve(array)
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    promise.reject("Error", e.message)
-                }
-            }
-        }
-    }
+    fun listGrants(sessionSecret: String, promise: Promise) =
+        runBinding("listGrants", promise) { uniffi.pubkycore.listGrants(sessionSecret) }
 
     @ReactMethod
     fun revokeGrant(sessionSecret: String, grantId: String, promise: Promise) {
@@ -815,25 +762,6 @@ class PubkyModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun startCookieAuthFlow(capabilities: String, promise: Promise) {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val result = startCookieAuthFlow(capabilities)
-                val array = Arguments.createArray().apply {
-                    result.forEach { pushString(it) }
-                }
-                withContext(Dispatchers.Main) {
-                    promise.resolve(array)
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    promise.reject("Error", e.message)
-                }
-            }
-        }
-    }
-
-    @ReactMethod
     fun awaitAuthApproval(promise: Promise) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -857,25 +785,6 @@ class PubkyModule(reactContext: ReactApplicationContext) :
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val result = awaitGrantAuthApproval()
-                val array = Arguments.createArray().apply {
-                    result.forEach { pushString(it) }
-                }
-                withContext(Dispatchers.Main) {
-                    promise.resolve(array)
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    promise.reject("Error", e.message)
-                }
-            }
-        }
-    }
-
-    @ReactMethod
-    fun awaitCookieAuthApproval(promise: Promise) {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val result = awaitCookieAuthApproval()
                 val array = Arguments.createArray().apply {
                     result.forEach { pushString(it) }
                 }
@@ -1104,6 +1013,12 @@ class PubkyModule(reactContext: ReactApplicationContext) :
         }
 
     @ReactMethod
+    fun grantDelegationSupport(userPublicKey: String, promise: Promise) =
+        runBinding("grantDelegationSupport", promise) {
+            uniffi.pubkycore.grantDelegationSupport(userPublicKey)
+        }
+
+    @ReactMethod
     fun grantSignedApproval(sessionSecret: String, promise: Promise) =
         runBinding("grantSignedApproval", promise) {
             uniffi.pubkycore.grantSignedApproval(sessionSecret)
@@ -1113,12 +1028,6 @@ class PubkyModule(reactContext: ReactApplicationContext) :
     fun signInGrantBlocking(secretKey: String, clientId: String, promise: Promise) =
         runBinding("signInGrantBlocking", promise) {
             uniffi.pubkycore.signInGrantBlocking(secretKey, clientId)
-        }
-
-    @ReactMethod
-    fun signInCookieBlocking(secretKey: String, promise: Promise) =
-        runBinding("signInCookieBlocking", promise) {
-            uniffi.pubkycore.signInCookieBlocking(secretKey)
         }
 
     @ReactMethod
@@ -1183,7 +1092,7 @@ class PubkyModule(reactContext: ReactApplicationContext) :
             }
         }
         if (!registered) {
-            storageLock.destroy()
+            abandonLock(storageLock)
             throw IllegalStateException("Native bridge was invalidated")
         }
         PubkyBridge.lockInfo(id, storageLock.info())
@@ -1230,6 +1139,12 @@ class PubkyModule(reactContext: ReactApplicationContext) :
             }
             null
         }
+
+    // JavaScript can no longer release this lock, so unlock it now instead of waiting for the server timeout.
+    private fun abandonLock(storageLock: PubkyStorageLock) {
+        runCatching { storageLock.unlock() }
+        storageLock.destroy()
+    }
 
     companion object {
         const val NAME = "Pubky"

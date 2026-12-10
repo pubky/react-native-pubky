@@ -27,6 +27,11 @@ class Pubky: RCTEventEmitter {
         for nativeId in resources.eventStreamIds {
             _ = react_native_pubky.stopEventStream(subscriptionId: nativeId)
         }
+        // JavaScript can no longer release these locks, so unlock them now instead of waiting for the server timeout.
+        let locks = resources.storageLocks
+        if !locks.isEmpty {
+            Task { for storageLock in locks { try? storageLock.unlock() } }
+        }
         react_native_pubky.removeEventListener()
         super.invalidate()
     }
@@ -164,18 +169,6 @@ class Pubky: RCTEventEmitter {
         }
     }
 
-    @objc(signUpCookie:homeserver:signupToken:withResolver:withRejecter:)
-    func signUpCookie(_ secretKey: String, homeserver: String, signupToken: String?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
-        Task {
-            do {
-                let result = try await react_native_pubky.signUpCookie(secretKey: secretKey, homeserver: homeserver, signupToken: signupToken)
-                resolve(result)
-            } catch {
-                reject("signUpCookie Error", "Failed to sign up with cookie auth", error)
-            }
-        }
-    }
-
     @objc(republishHomeserver:homeserver:withResolver:withRejecter:)
     func republishHomeserver(_ secretKey: String, homeserver: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
@@ -212,18 +205,6 @@ class Pubky: RCTEventEmitter {
         }
     }
 
-    @objc(signInCookie:withResolver:withRejecter:)
-    func signInCookie(_ secretKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
-        Task {
-            do {
-                let result = try await react_native_pubky.signInCookie(secretKey: secretKey)
-                resolve(result)
-            } catch {
-                reject("signInCookie Error", "Failed to sign in with cookie auth", error)
-            }
-        }
-    }
-
     @objc(signOut:withResolver:withRejecter:)
     func signOut(_ sessionSecret: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
@@ -239,12 +220,8 @@ class Pubky: RCTEventEmitter {
     @objc(listGrants:withResolver:withRejecter:)
     func listGrants(_ sessionSecret: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
-            do {
-                let result = try await react_native_pubky.listGrants(sessionSecret: sessionSecret)
-                resolve(result)
-            } catch {
-                reject("listGrants Error", "Failed to list grants", error)
-            }
+            do { resolve(try react_native_pubky.listGrants(sessionSecret: sessionSecret)) }
+            catch { PubkyBridge.reject(error, operation: "listGrants", reject: reject) }
         }
     }
 
@@ -472,18 +449,6 @@ class Pubky: RCTEventEmitter {
         }
     }
 
-    @objc(startCookieAuthFlow:withResolver:withRejecter:)
-    func startCookieAuthFlow(_ capabilities: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
-        Task {
-            do {
-                let result = react_native_pubky.startCookieAuthFlow(capabilitiesStr: capabilities)
-                resolve(result)
-            } catch {
-                reject("startCookieAuthFlow Error", "Failed to start cookie auth flow", error)
-            }
-        }
-    }
-
     @objc(awaitAuthApproval:withRejecter:)
     func awaitAuthApproval(_ resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
@@ -504,18 +469,6 @@ class Pubky: RCTEventEmitter {
                 resolve(result)
             } catch {
                 reject("awaitGrantAuthApproval Error", "Failed to await grant auth approval", error)
-            }
-        }
-    }
-
-    @objc(awaitCookieAuthApproval:withRejecter:)
-    func awaitCookieAuthApproval(_ resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
-        Task {
-            do {
-                let result = react_native_pubky.awaitCookieAuthApproval()
-                resolve(result)
-            } catch {
-                reject("awaitCookieAuthApproval Error", "Failed to await cookie auth approval", error)
             }
         }
     }

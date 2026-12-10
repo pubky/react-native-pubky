@@ -24,6 +24,7 @@ import {
   deleteFile,
   getSignupToken,
   getHomeserver,
+  grantDelegationSupport,
   generateMnemonicPhrase,
   mnemonicPhraseToKeypair,
   generateMnemonicPhraseAndKeypair,
@@ -313,6 +314,13 @@ export default function App() {
           } catch (e) {
             console.log(e);
           }
+        }}
+      />
+      <Button
+        title={'grantDelegationSupport'}
+        onPress={async (): Promise<void> => {
+          const res = await grantDelegationSupport(PUBLIC_KEY);
+          console.log(res.isErr() ? res.error.message : res.value);
         }}
       />
       <Button
