@@ -1,6 +1,5 @@
 import {
   Alert,
-  Platform,
   StyleSheet,
   Button,
   Linking,
@@ -10,10 +9,8 @@ import {
 import { useEffect, useState } from 'react';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {
-  configureClient,
   getAccount,
   PubkyError,
-  switchNetwork,
   auth,
   parseAuthUrl,
   parseDeepLink,
@@ -71,28 +68,15 @@ export default function App() {
 
   const showAccount = async (): Promise<void> => {
     setLoadingAccount(true);
-    let grant: string | undefined;
     let message = '';
     try {
-      const client = await configureClient({
-        useTestnet: true,
-        testnetHost: Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1',
-        requestTimeoutMs: 5000,
-      });
-      if (client.isErr()) throw client.error;
+      const signInRes = await signIn(SECRET_KEY, CLIENT_ID);
+      if (signInRes.isErr()) {
+        Alert.alert('Sign in failed', errorMessage(signInRes.error));
+        return;
+      }
 
-      const keys = await generateMnemonicPhraseAndKeypair();
-      if (keys.isErr()) throw keys.error;
-      const session = await signUp(
-        keys.value.secret_key,
-        `pubky://${HOMESERVER}`,
-        undefined,
-        CLIENT_ID
-      );
-      if (session.isErr()) throw session.error;
-      grant = session.value.grant_secret;
-
-      const account = await getAccount(grant);
+      const account = await getAccount(signInRes.value.grant_secret);
       if (account.isErr()) throw account.error;
       message = JSON.stringify(account.value, null, 2);
     } catch (error) {
@@ -103,18 +87,10 @@ export default function App() {
           `status: ${error.status ?? 'absent'}`,
         ].join('\n');
       } else {
-        message = 'Check the local testnet.';
+        message =
+          error instanceof Error ? error.message : 'Failed to load account.';
       }
     } finally {
-      if (grant && (await signOut(grant)).isErr()) {
-        message += '\nSign-out failed.';
-      }
-      if (
-        (await configureClient({})).isErr() &&
-        (await switchNetwork(false)).isErr()
-      ) {
-        message += '\nClient reset failed.';
-      }
       setLoadingAccount(false);
     }
     Alert.alert('getAccount', message);
@@ -198,7 +174,6 @@ export default function App() {
 
   return (
     <ScrollView
-      pointerEvents={loadingAccount ? 'none' : 'auto'}
       contentContainerStyle={styles.scrollContent}
       style={styles.container}
     >

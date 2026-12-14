@@ -1,5 +1,0 @@
-[general]
-signup_mode = "open"
-[storage]
-type = "in_memory"
-default_quota_mb = 100
