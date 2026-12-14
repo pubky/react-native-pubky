@@ -58,10 +58,21 @@ export type PubkyErrorKind =
   | 'oversized'
   | 'unknown';
 
+export type TransportErrorKind =
+  | 'timeout'
+  | 'connection'
+  | 'tlsVerification'
+  | 'body'
+  | 'decode'
+  | 'invalidRequest'
+  | 'other';
+
 export interface PubkyErrorDetails {
   kind?: PubkyErrorKind;
   operation?: string;
   status?: number;
+  transportKind?: TransportErrorKind;
+  retryAfterSecs?: UInt64String;
   retryable?: boolean;
   expired?: boolean;
   /** `oversized` errors: the byte limit and the response that exceeded it. */
@@ -74,6 +85,8 @@ export class PubkyError extends Error {
   readonly kind: PubkyErrorKind;
   readonly operation?: string;
   readonly status?: number;
+  readonly transportKind?: TransportErrorKind;
+  readonly retryAfterSecs?: UInt64String;
   readonly retryable?: boolean;
   readonly expired?: boolean;
   readonly limit?: UInt64String;
@@ -86,6 +99,8 @@ export class PubkyError extends Error {
     this.kind = details.kind ?? 'unknown';
     this.operation = details.operation;
     this.status = details.status;
+    this.transportKind = details.transportKind;
+    this.retryAfterSecs = details.retryAfterSecs;
     this.retryable = details.retryable;
     this.expired = details.expired;
     this.limit = details.limit;
@@ -479,6 +494,47 @@ export async function signOut(sessionSecret: string): Promise<Result<string>> {
   } catch (e) {
     return err(nativeErrorMessage(e));
   }
+}
+
+export type StorageQuotaLimit =
+  | { kind: 'unlimited' }
+  | { kind: 'megabytes'; value: UInt64String };
+
+export type RateQuotaLimit =
+  | { kind: 'unlimited' }
+  | { kind: 'rate'; value: string };
+
+export interface QuotaLimits {
+  storageQuotaMb?: StorageQuotaLimit;
+  rateRead?: RateQuotaLimit;
+  rateWrite?: RateQuotaLimit;
+  rateReadBurst?: number;
+  rateWriteBurst?: number;
+  /** Omitted means unrestricted. An empty array means read-only. */
+  allowedWritePaths?: string[];
+}
+
+export interface AccountQuota {
+  effective: QuotaLimits &
+    Required<Pick<QuotaLimits, 'storageQuotaMb' | 'rateRead' | 'rateWrite'>>;
+  overrides: QuotaLimits;
+}
+
+export interface AccountInfo {
+  pubky: string;
+  createdAt: string;
+  disabled: boolean;
+  usedBytes: UInt64String;
+  quota: AccountQuota;
+}
+
+/** Requires a Grant session with root read access. */
+export async function getAccount(
+  sessionSecret: string
+): Promise<Result<AccountInfo>> {
+  return typedResult('getAccount', async () =>
+    parseNativeJson<AccountInfo>(await Pubky.getAccount(sessionSecret))
+  );
 }
 
 export async function listGrants(

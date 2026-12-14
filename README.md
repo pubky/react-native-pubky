@@ -27,6 +27,7 @@ npm install @synonymdev/react-native-pubky
 - [x] [signIn](#signIn): Grant sign-in to a homeserver.
 - [x] signInGrant: Explicit Grant sign-in method.
 - [x] [signOut](#signOut): Sign-out from a homeserver.
+- [x] [getAccount](#getAccount) reads account details, storage usage and quotas.
 - [x] [listGrants](#listGrants) / [revokeGrant](#revokeGrant): List and revoke direct, parent and child grants using a root-capability session.
 - [x] [put](#put): Upload a small payload to a given path.
 - [x] [get](#get): Download a small payload from a given path relative to a pubky author.
@@ -463,6 +464,33 @@ if (signOutRes.isErr()) {
 }
 console.log(signOutRes.value);
 ```
+
+### <a name="getAccount"></a>getAccount
+
+`getAccount(grantSecret)` returns a `Result<AccountInfo>`. The Grant needs
+root read access (`/:r` or `/:rw`). A path-scoped Grant receives HTTP 403.
+Cookie sessions fail locally with a validation error.
+
+```ts
+const result = await getAccount(grantSecret);
+if (result.isOk()) {
+  const { usedBytes, quota } = result.value;
+  console.log(usedBytes, quota.effective.storageQuotaMb);
+} else if (result.error instanceof PubkyError) {
+  console.log(result.error.transportKind, result.error.retryAfterSecs);
+}
+```
+
+The account includes the bare public key (`pubky`), signup time (`createdAt`),
+`disabled`, and `usedBytes` as a decimal string. `quota.effective` combines
+server defaults with `quota.overrides`. Limits distinguish `unlimited` from
+`megabytes` (decimal string) or `rate` (such as `100mb/m`). An absent
+`allowedWritePaths` allows all paths, while an empty array allows none.
+
+For typed APIs, `PubkyError.kind === 'transport'` includes `transportKind`
+when available. A timeout does not establish whether a write succeeded.
+Server errors can include `retryAfterSecs`, the server's requested delay
+as a decimal string in seconds. The bridge does not retry automatically.
 
 ### <a name="listGrants"></a>listGrants
 

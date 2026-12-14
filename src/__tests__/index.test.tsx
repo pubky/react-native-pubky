@@ -43,6 +43,7 @@ jest.mock('react-native', () => {
     grantSignedApproval: jest.fn(async () => 'signed-approval'),
     grantDelegationSupport: jest.fn(async () => 'supported'),
     parseAuthUrl: jest.fn(),
+    getAccount: jest.fn(),
     listGrants: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
     startStorageEventStream: jest.fn(async () => undefined),
@@ -85,6 +86,7 @@ import {
   grantDelegationSupport,
   grantEncryptionKeyScopes,
   grantSignedApproval,
+  getAccount,
   listGrants,
   parseAuthUrl,
   publicList,
@@ -110,6 +112,7 @@ const native = NativeModules.Pubky as {
   grantSignedApproval: jest.Mock;
   grantDelegationSupport: jest.Mock;
   parseAuthUrl: jest.Mock;
+  getAccount: jest.Mock;
   listGrants: jest.Mock;
   removeEventListener: jest.Mock;
   startStorageEventStream: jest.Mock;
@@ -174,6 +177,60 @@ it('parses list and metadata records without losing UInt64 precision', async () 
   }
 });
 
+it('reads account usage and keeps effective limits separate from overrides', async () => {
+  const account = {
+    pubky: 'user',
+    createdAt: '2026-10-22T10:11:12.123456',
+    disabled: false,
+    usedBytes: '9007199254740993',
+    quota: {
+      effective: {
+        storageQuotaMb: { kind: 'megabytes', value: '18446744073709551615' },
+        rateRead: { kind: 'rate', value: '100mb/m' },
+        rateWrite: { kind: 'unlimited' },
+        rateReadBurst: 0,
+        allowedWritePaths: [],
+      },
+      overrides: {},
+    },
+  };
+  native.getAccount.mockResolvedValueOnce(JSON.stringify(account));
+
+  const result = await getAccount('grant-secret');
+  expect(native.getAccount).toHaveBeenCalledWith('grant-secret');
+  expect(result.isOk() && result.value).toStrictEqual(account);
+});
+
+it('preserves the cause of a transport failure', async () => {
+  native.getAccount.mockRejectedValueOnce(
+    new Error(
+      JSON.stringify({ kind: 'transport', transportKind: 'tlsVerification' })
+    )
+  );
+  const result = await getAccount('grant-secret');
+  expect(result.isErr() && result.error).toMatchObject({
+    kind: 'transport',
+    operation: 'getAccount',
+    transportKind: 'tlsVerification',
+  });
+});
+
+it.each(['0', '18446744073709551615'])(
+  'preserves a server retry delay of %s seconds',
+  async (retryAfterSecs) => {
+    native.publicList.mockRejectedValueOnce(
+      new Error(JSON.stringify({ kind: 'server', status: 429, retryAfterSecs }))
+    );
+    const result = await publicList('pubky://user/pub/example');
+    expect(result.isErr() && result.error).toMatchObject({
+      kind: 'server',
+      status: 429,
+      retryAfterSecs,
+    });
+    expect(native.publicList).toHaveBeenCalledTimes(1);
+  }
+);
+
 it('decodes structured native failures into PubkyError', async () => {
   native.publicList.mockRejectedValueOnce(
     new Error(
@@ -193,6 +250,7 @@ it('decodes structured native failures into PubkyError', async () => {
     if (!(result.error instanceof PubkyError)) return;
     expect(result.error.kind).toBe('server');
     expect(result.error.status).toBe(503);
+    expect(result.error.retryAfterSecs).toBeUndefined();
     expect(result.error).toMatchObject({
       kind: 'server',
       operation: 'publicList',
