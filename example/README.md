@@ -1,4 +1,4 @@
-## Local account buttons
+## Local account button
 
 Start [pubky-testnet](https://github.com/pubky/pubky-homeserver/tree/v0.20.0/pubky-testnet) with disposable local PostgreSQL. From the repository root with a sibling homeserver checkout, run
 
@@ -8,8 +8,7 @@ config="$PWD/example/testnet.toml"
 ```
 
 In another terminal run `cd example && yarn start`. For Android Emulator also run
-`adb reverse tcp:6287 tcp:6287`. Tap `getAccount`, `transportKind` or `retryAfterSecs`.
-The last button reads the same file twice to trigger HTTP 429.
+`adb reverse tcp:6287 tcp:6287`. Tap `getAccount` to inspect a disposable local account.
 
 This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
 

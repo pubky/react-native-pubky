@@ -13,10 +13,6 @@ import {
   configureClient,
   getAccount,
   PubkyError,
-  publicGetBytes,
-  sessionDelete,
-  sessionGetBytes,
-  sessionPutBytes,
   switchNetwork,
   auth,
   parseAuthUrl,
@@ -57,80 +53,61 @@ const SECRET_KEY =
 const PUBLIC_KEY = 'z4e8s17cou9qmuwen8p1556jzhf1wktmzo6ijsfnri9c4hnrdfty';
 const CLIENT_ID = 'react-native-pubky.example';
 
-const accountExamples = [
-  'getAccount',
-  'transportKind',
-  'retryAfterSecs',
-] as const;
+function errorMessage(error: Error): string {
+  if (!(error instanceof PubkyError)) return error.message;
+
+  const details = [error.message];
+  if (error.transportKind !== undefined) {
+    details.push(`transportKind: ${error.transportKind}`);
+  }
+  if (error.retryAfterSecs !== undefined) {
+    details.push(`retryAfterSecs: ${error.retryAfterSecs}`);
+  }
+  return details.join('\n');
+}
 
 export default function App() {
-  const [testing, setTesting] = useState(false);
+  const [loadingAccount, setLoadingAccount] = useState(false);
 
-  const runExample = async (name: (typeof accountExamples)[number]) => {
-    setTesting(true);
+  const showAccount = async (): Promise<void> => {
+    setLoadingAccount(true);
     let grant: string | undefined;
     let message = '';
-    let uploaded = false;
-    const path = '/pub/example/retry-after';
     try {
       const client = await configureClient({
         useTestnet: true,
         testnetHost: Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1',
-        requestTimeoutMs: name === 'transportKind' ? 1 : 5000,
+        requestTimeoutMs: 5000,
       });
       if (client.isErr()) throw client.error;
 
-      if (name === 'transportKind') {
-        const res = await publicGetBytes(
-          `pubky://${HOMESERVER}/pub/example/missing`
-        );
-        if (res.isErr()) throw res.error;
-        message = 'Request completed within 1 ms.';
-      } else {
-        const keys = await generateMnemonicPhraseAndKeypair();
-        if (keys.isErr()) throw keys.error;
-        const session = await signUp(
-          keys.value.secret_key,
-          `pubky://${HOMESERVER}`,
-          undefined,
-          CLIENT_ID
-        );
-        if (session.isErr()) throw session.error;
-        grant = session.value.grant_secret;
+      const keys = await generateMnemonicPhraseAndKeypair();
+      if (keys.isErr()) throw keys.error;
+      const session = await signUp(
+        keys.value.secret_key,
+        `pubky://${HOMESERVER}`,
+        undefined,
+        CLIENT_ID
+      );
+      if (session.isErr()) throw session.error;
+      grant = session.value.grant_secret;
 
-        if (name === 'getAccount') {
-          const res = await getAccount(grant);
-          if (res.isErr()) throw res.error;
-          message = JSON.stringify(res.value, null, 2);
-        } else {
-          const putResult = await sessionPutBytes(path, 'YWJj', grant);
-          if (putResult.isErr()) throw putResult.error;
-          uploaded = true;
-          for (let i = 0; i < 2; i++) {
-            const read = await sessionGetBytes(path, grant);
-            if (read.isErr()) throw read.error;
-          }
-          message = 'Both reads succeeded. Check testnet.toml.';
-        }
-      }
+      const account = await getAccount(grant);
+      if (account.isErr()) throw account.error;
+      message = JSON.stringify(account.value, null, 2);
     } catch (error) {
       if (error instanceof PubkyError) {
-        const { kind, status, transportKind, retryAfterSecs } = error;
         message = [
-          `kind: ${kind}`,
-          `status: ${status ?? 'absent'}`,
-          `transportKind: ${transportKind ?? 'absent'}`,
-          `retryAfterSecs: ${retryAfterSecs ?? 'absent'}`,
+          errorMessage(error),
+          `kind: ${error.kind}`,
+          `status: ${error.status ?? 'absent'}`,
         ].join('\n');
       } else {
         message = 'Check the local testnet.';
       }
     } finally {
-      if (grant) {
-        if (uploaded && (await sessionDelete(path, grant)).isErr()) {
-          message += '\nFile cleanup failed.';
-        }
-        if ((await signOut(grant)).isErr()) message += '\nSign-out failed.';
+      if (grant && (await signOut(grant)).isErr()) {
+        message += '\nSign-out failed.';
       }
       if (
         (await configureClient({})).isErr() &&
@@ -138,9 +115,9 @@ export default function App() {
       ) {
         message += '\nClient reset failed.';
       }
-      setTesting(false);
+      setLoadingAccount(false);
     }
-    Alert.alert(name, message);
+    Alert.alert('getAccount', message);
   };
 
   const [grantAuthUrl, setGrantAuthUrl] = useState('');
@@ -191,7 +168,7 @@ export default function App() {
 
       if (started.isErr()) {
         setGrantAuthStatus(
-          `Failed to create request: ${started.error.message}`
+          `Failed to create request: ${errorMessage(started.error)}`
         );
         return;
       }
@@ -203,7 +180,7 @@ export default function App() {
 
       const approved = await awaitGrantAuthFlow();
       if (approved.isErr()) {
-        setGrantAuthStatus(`Approval failed: ${approved.error.message}`);
+        setGrantAuthStatus(`Approval failed: ${errorMessage(approved.error)}`);
         return;
       }
 
@@ -211,7 +188,8 @@ export default function App() {
         `Grant active: ${approved.value.client_id} (${approved.value.grant_id})`
       );
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message =
+        error instanceof Error ? errorMessage(error) : String(error);
       setGrantAuthStatus(`Unexpected error: ${message}`);
     } finally {
       setGrantAuthWaiting(false);
@@ -220,7 +198,7 @@ export default function App() {
 
   return (
     <ScrollView
-      pointerEvents={testing ? 'none' : 'auto'}
+      pointerEvents={loadingAccount ? 'none' : 'auto'}
       contentContainerStyle={styles.scrollContent}
       style={styles.container}
     >
@@ -295,7 +273,7 @@ export default function App() {
             for (const deepLink of deepLinks) {
               const res = await parseDeepLink(deepLink);
               if (res.isErr()) {
-                console.log(deepLink, res.error.message);
+                console.log(errorMessage(res.error));
                 continue;
               }
               console.log(deepLink, res.value);
@@ -305,14 +283,11 @@ export default function App() {
           }
         }}
       />
-      {accountExamples.map((name) => (
-        <Button
-          key={name}
-          title={name}
-          disabled={testing}
-          onPress={() => runExample(name)}
-        />
-      ))}
+      <Button
+        title={'getAccount'}
+        disabled={loadingAccount}
+        onPress={showAccount}
+      />
       <Button
         title={'publish'}
         onPress={async (): Promise<void> => {
@@ -430,7 +405,7 @@ export default function App() {
         title={'grantDelegationSupport'}
         onPress={async (): Promise<void> => {
           const res = await grantDelegationSupport(PUBLIC_KEY);
-          console.log(res.isErr() ? res.error.message : res.value);
+          console.log(res.isErr() ? errorMessage(res.error) : res.value);
         }}
       />
       <Button

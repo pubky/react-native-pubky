@@ -3,9 +3,3 @@ signup_mode = "open"
 [storage]
 type = "in_memory"
 default_quota_mb = 100
-[[drive.rate_limits]]
-path = "/pub/example/retry-after"
-method = "GET"
-quota = "6r/m"
-burst = 1
-key = "ip"
