@@ -1,7 +1,23 @@
-import { StyleSheet, Button, Linking, ScrollView, Text } from 'react-native';
+import {
+  Alert,
+  Platform,
+  StyleSheet,
+  Button,
+  Linking,
+  ScrollView,
+  Text,
+} from 'react-native';
 import { useEffect, useState } from 'react';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {
+  configureClient,
+  getAccount,
+  PubkyError,
+  publicGetBytes,
+  sessionDelete,
+  sessionGetBytes,
+  sessionPutBytes,
+  switchNetwork,
   auth,
   parseAuthUrl,
   parseDeepLink,
@@ -41,7 +57,92 @@ const SECRET_KEY =
 const PUBLIC_KEY = 'z4e8s17cou9qmuwen8p1556jzhf1wktmzo6ijsfnri9c4hnrdfty';
 const CLIENT_ID = 'react-native-pubky.example';
 
+const accountExamples = [
+  'getAccount',
+  'transportKind',
+  'retryAfterSecs',
+] as const;
+
 export default function App() {
+  const [testing, setTesting] = useState(false);
+
+  const runExample = async (name: (typeof accountExamples)[number]) => {
+    setTesting(true);
+    let grant: string | undefined;
+    let message = '';
+    let uploaded = false;
+    const path = '/pub/example/retry-after';
+    try {
+      const client = await configureClient({
+        useTestnet: true,
+        testnetHost: Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1',
+        requestTimeoutMs: name === 'transportKind' ? 1 : 5000,
+      });
+      if (client.isErr()) throw client.error;
+
+      if (name === 'transportKind') {
+        const res = await publicGetBytes(
+          `pubky://${HOMESERVER}/pub/example/missing`
+        );
+        if (res.isErr()) throw res.error;
+        message = 'Request completed within 1 ms.';
+      } else {
+        const keys = await generateMnemonicPhraseAndKeypair();
+        if (keys.isErr()) throw keys.error;
+        const session = await signUp(
+          keys.value.secret_key,
+          `pubky://${HOMESERVER}`,
+          undefined,
+          CLIENT_ID
+        );
+        if (session.isErr()) throw session.error;
+        grant = session.value.grant_secret;
+
+        if (name === 'getAccount') {
+          const res = await getAccount(grant);
+          if (res.isErr()) throw res.error;
+          message = JSON.stringify(res.value, null, 2);
+        } else {
+          const putResult = await sessionPutBytes(path, 'YWJj', grant);
+          if (putResult.isErr()) throw putResult.error;
+          uploaded = true;
+          for (let i = 0; i < 2; i++) {
+            const read = await sessionGetBytes(path, grant);
+            if (read.isErr()) throw read.error;
+          }
+          message = 'Both reads succeeded. Check testnet.toml.';
+        }
+      }
+    } catch (error) {
+      if (error instanceof PubkyError) {
+        const { kind, status, transportKind, retryAfterSecs } = error;
+        message = [
+          `kind: ${kind}`,
+          `status: ${status ?? 'absent'}`,
+          `transportKind: ${transportKind ?? 'absent'}`,
+          `retryAfterSecs: ${retryAfterSecs ?? 'absent'}`,
+        ].join('\n');
+      } else {
+        message = 'Check the local testnet.';
+      }
+    } finally {
+      if (grant) {
+        if (uploaded && (await sessionDelete(path, grant)).isErr()) {
+          message += '\nFile cleanup failed.';
+        }
+        if ((await signOut(grant)).isErr()) message += '\nSign-out failed.';
+      }
+      if (
+        (await configureClient({})).isErr() &&
+        (await switchNetwork(false)).isErr()
+      ) {
+        message += '\nClient reset failed.';
+      }
+      setTesting(false);
+    }
+    Alert.alert(name, message);
+  };
+
   const [grantAuthUrl, setGrantAuthUrl] = useState('');
   const [grantAuthStatus, setGrantAuthStatus] = useState('Not started');
   const [grantAuthWaiting, setGrantAuthWaiting] = useState(false);
@@ -119,6 +220,7 @@ export default function App() {
 
   return (
     <ScrollView
+      pointerEvents={testing ? 'none' : 'auto'}
       contentContainerStyle={styles.scrollContent}
       style={styles.container}
     >
@@ -203,6 +305,14 @@ export default function App() {
           }
         }}
       />
+      {accountExamples.map((name) => (
+        <Button
+          key={name}
+          title={name}
+          disabled={testing}
+          onPress={() => runExample(name)}
+        />
+      ))}
       <Button
         title={'publish'}
         onPress={async (): Promise<void> => {
