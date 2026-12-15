@@ -2204,7 +2204,7 @@ open class EventNotifier: Disposable, AutoCloseable, EventNotifierInterface
 public object FfiConverterTypeEventNotifier: FfiConverter<EventNotifier, Pointer> {
 
     override fun lower(value: EventNotifier): Pointer {
-        return value.uniffiClonePointer()
+        return value.callWithPointer { it }
     }
 
     override fun lift(value: Pointer): EventNotifier {
@@ -2498,7 +2498,7 @@ open class PubkyStorageLock: Disposable, AutoCloseable, PubkyStorageLockInterfac
 public object FfiConverterTypePubkyStorageLock: FfiConverter<PubkyStorageLock, Pointer> {
 
     override fun lower(value: PubkyStorageLock): Pointer {
-        return value.uniffiClonePointer()
+        return value.callWithPointer { it }
     }
 
     override fun lift(value: Pointer): PubkyStorageLock {
