@@ -3978,8 +3978,7 @@ public func saveGrantAuthFlow()throws  -> GrantAuthFlowStateRecord  {
  * The session needs read permission on the root scope (`/:r`, `/:rw`, ...);
  * the homeserver answers path-scoped sessions with `403`. Cookie sessions fail
  * with `Validation` before any network request, because the homeserver only
- * serves this to Grant sessions. Calls overlapping with other operations on the
- * same Grant share one restored session.
+ * serves this to Grant sessions.
  */
 public func sessionAccount(sessionSecret: String)throws  -> AccountInfo  {
     return try  FfiConverterTypeAccountInfo_lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
@@ -4332,7 +4331,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pubkycore_checksum_func_save_grant_auth_flow() != 20366) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pubkycore_checksum_func_session_account() != 65338) {
+    if (uniffi_pubkycore_checksum_func_session_account() != 52125) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pubkycore_checksum_func_session_delete() != 57714) {

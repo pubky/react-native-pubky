@@ -1563,7 +1563,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pubkycore_checksum_func_save_grant_auth_flow() != 20366.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pubkycore_checksum_func_session_account() != 65338.toShort()) {
+    if (lib.uniffi_pubkycore_checksum_func_session_account() != 52125.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_session_delete() != 57714.toShort()) {
@@ -4851,8 +4851,7 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
          * The session needs read permission on the root scope (`/:r`, `/:rw`, ...);
          * the homeserver answers path-scoped sessions with `403`. Cookie sessions fail
          * with `Validation` before any network request, because the homeserver only
-         * serves this to Grant sessions. Calls overlapping with other operations on the
-         * same Grant share one restored session.
+         * serves this to Grant sessions.
          */
     @Throws(PubkyCoreException::class) fun `sessionAccount`(`sessionSecret`: kotlin.String): AccountInfo {
             return FfiConverterTypeAccountInfo.lift(
