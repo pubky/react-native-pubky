@@ -60,7 +60,7 @@ android {
     }
   }
 
-  compileSdk getExtOrIntegerDefault("compileSdkVersion")
+  compileSdk Math.max(33, getExtOrDefault("compileSdkVersion").toInteger())
 
   defaultConfig {
     minSdk getExtOrIntegerDefault("minSdkVersion")

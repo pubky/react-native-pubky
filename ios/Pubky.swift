@@ -36,8 +36,9 @@ class Pubky: RCTEventEmitter {
         super.invalidate()
     }
 
-    class EventListenerImpl: EventListener {
-        weak var pubky: Pubky?
+    // UniFFI callbacks can arrive on any thread. The weak emitter is only set at initialization.
+    final class EventListenerImpl: EventListener, @unchecked Sendable {
+        private weak var pubky: Pubky?
 
         init(pubky: Pubky) {
             self.pubky = pubky
@@ -214,6 +215,14 @@ class Pubky: RCTEventEmitter {
             } catch {
                 reject("signOut Error", "Failed to sign out", error)
             }
+        }
+    }
+
+    @objc(getAccount:withResolver:withRejecter:)
+    func getAccount(_ sessionSecret: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do { resolve(try PubkyBridge.account(sessionAccount(sessionSecret: sessionSecret))) }
+            catch { PubkyBridge.reject(error, operation: "getAccount", reject: reject) }
         }
     }
 

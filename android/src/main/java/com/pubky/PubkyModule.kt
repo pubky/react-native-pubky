@@ -416,6 +416,12 @@ class PubkyModule(reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun getAccount(sessionSecret: String, promise: Promise) =
+        runBinding("getAccount", promise) {
+            PubkyBridge.account(uniffi.pubkycore.sessionAccount(sessionSecret))
+        }
+
+    @ReactMethod
     fun listGrants(sessionSecret: String, promise: Promise) =
         runBinding("listGrants", promise) { uniffi.pubkycore.listGrants(sessionSecret) }
 

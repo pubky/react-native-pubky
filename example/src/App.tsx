@@ -1,7 +1,16 @@
-import { StyleSheet, Button, Linking, ScrollView, Text } from 'react-native';
+import {
+  Alert,
+  StyleSheet,
+  Button,
+  Linking,
+  ScrollView,
+  Text,
+} from 'react-native';
 import { useEffect, useState } from 'react';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {
+  getAccount,
+  PubkyError,
   auth,
   parseAuthUrl,
   parseDeepLink,
@@ -41,7 +50,63 @@ const SECRET_KEY =
 const PUBLIC_KEY = 'z4e8s17cou9qmuwen8p1556jzhf1wktmzo6ijsfnri9c4hnrdfty';
 const CLIENT_ID = 'react-native-pubky.example';
 
+function errorMessage(error: Error): string {
+  if (!(error instanceof PubkyError)) return error.message;
+
+  const details = [error.message];
+  if (error.transportKind !== undefined) {
+    details.push(`transportKind: ${error.transportKind}`);
+  }
+  if (error.retryAfterSecs !== undefined) {
+    details.push(`retryAfterSecs: ${error.retryAfterSecs}`);
+  }
+  return details.join('\n');
+}
+
 export default function App() {
+  const [loadingAccount, setLoadingAccount] = useState(false);
+
+  const showAccount = async (): Promise<void> => {
+    setLoadingAccount(true);
+    let message = '';
+    let grantSecret: string | undefined;
+    try {
+      const signInRes = await signIn(SECRET_KEY, CLIENT_ID);
+      if (signInRes.isErr()) {
+        Alert.alert('Sign in failed', errorMessage(signInRes.error));
+        return;
+      }
+
+      grantSecret = signInRes.value.grant_secret;
+      const account = await getAccount(grantSecret);
+      if (account.isErr()) throw account.error;
+      message = JSON.stringify(account.value, null, 2);
+    } catch (error) {
+      if (error instanceof PubkyError) {
+        message = [
+          errorMessage(error),
+          `kind: ${error.kind}`,
+          `status: ${error.status ?? 'absent'}`,
+        ].join('\n');
+      } else {
+        message =
+          error instanceof Error ? error.message : 'Failed to load account.';
+      }
+    } finally {
+      if (grantSecret !== undefined) {
+        let signOutFailed = false;
+        try {
+          signOutFailed = (await signOut(grantSecret)).isErr();
+        } catch {
+          signOutFailed = true;
+        }
+        if (signOutFailed) message += '\n\nWarning: Sign out failed.';
+      }
+      setLoadingAccount(false);
+    }
+    Alert.alert('getAccount', message);
+  };
+
   const [grantAuthUrl, setGrantAuthUrl] = useState('');
   const [grantAuthStatus, setGrantAuthStatus] = useState('Not started');
   const [grantAuthWaiting, setGrantAuthWaiting] = useState(false);
@@ -90,7 +155,7 @@ export default function App() {
 
       if (started.isErr()) {
         setGrantAuthStatus(
-          `Failed to create request: ${started.error.message}`
+          `Failed to create request: ${errorMessage(started.error)}`
         );
         return;
       }
@@ -102,7 +167,7 @@ export default function App() {
 
       const approved = await awaitGrantAuthFlow();
       if (approved.isErr()) {
-        setGrantAuthStatus(`Approval failed: ${approved.error.message}`);
+        setGrantAuthStatus(`Approval failed: ${errorMessage(approved.error)}`);
         return;
       }
 
@@ -110,7 +175,8 @@ export default function App() {
         `Grant active: ${approved.value.client_id} (${approved.value.grant_id})`
       );
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message =
+        error instanceof Error ? errorMessage(error) : String(error);
       setGrantAuthStatus(`Unexpected error: ${message}`);
     } finally {
       setGrantAuthWaiting(false);
@@ -193,7 +259,7 @@ export default function App() {
             for (const deepLink of deepLinks) {
               const res = await parseDeepLink(deepLink);
               if (res.isErr()) {
-                console.log(deepLink, res.error.message);
+                console.log(errorMessage(res.error));
                 continue;
               }
               console.log(deepLink, res.value);
@@ -202,6 +268,11 @@ export default function App() {
             console.log(e);
           }
         }}
+      />
+      <Button
+        title={'getAccount'}
+        disabled={loadingAccount}
+        onPress={showAccount}
       />
       <Button
         title={'publish'}
@@ -320,7 +391,7 @@ export default function App() {
         title={'grantDelegationSupport'}
         onPress={async (): Promise<void> => {
           const res = await grantDelegationSupport(PUBLIC_KEY);
-          console.log(res.isErr() ? res.error.message : res.value);
+          console.log(res.isErr() ? errorMessage(res.error) : res.value);
         }}
       />
       <Button

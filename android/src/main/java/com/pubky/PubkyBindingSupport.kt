@@ -4,6 +4,11 @@ import com.facebook.react.bridge.Promise
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import uniffi.pubkycore.AccountInfo
+import uniffi.pubkycore.QuotaLimits
+import uniffi.pubkycore.RateQuotaLimit
+import uniffi.pubkycore.StorageQuotaLimit
+import uniffi.pubkycore.TransportErrorKind
 import uniffi.pubkycore.EventStreamConfig
 import uniffi.pubkycore.EventStreamUser
 import uniffi.pubkycore.CustomGrantProof
@@ -184,6 +189,36 @@ internal object PubkyBridge {
             .toString()
     }
 
+    private fun rate(limit: RateQuotaLimit): JSONObject = when (limit) {
+        RateQuotaLimit.Unlimited -> JSONObject().put("kind", "unlimited")
+        is RateQuotaLimit.Rate -> JSONObject().put("kind", "rate").put("value", limit.value)
+    }
+
+    private fun limits(limits: QuotaLimits) = JSONObject().apply {
+        limits.storageQuotaMb?.let { limit ->
+            put("storageQuotaMb", when (limit) {
+                StorageQuotaLimit.Unlimited -> JSONObject().put("kind", "unlimited")
+                is StorageQuotaLimit.Megabytes -> JSONObject().put("kind", "megabytes")
+                    .put("value", limit.value.toString())
+            })
+        }
+        limits.rateRead?.let { put("rateRead", rate(it)) }
+        limits.rateWrite?.let { put("rateWrite", rate(it)) }
+        limits.rateReadBurst?.let { put("rateReadBurst", it.toLong()) }
+        limits.rateWriteBurst?.let { put("rateWriteBurst", it.toLong()) }
+        limits.allowedWritePaths?.let { put("allowedWritePaths", JSONArray(it)) }
+    }
+
+    fun account(info: AccountInfo): String = JSONObject()
+        .put("pubky", info.pubky)
+        .put("createdAt", info.createdAt)
+        .put("disabled", info.disabled)
+        .put("usedBytes", info.usedBytes.toString())
+        .put("quota", JSONObject()
+            .put("effective", limits(info.quota.effective))
+            .put("overrides", limits(info.quota.overrides)))
+        .toString()
+
     fun lockInfo(id: String, info: StorageLockInfo): String = JSONObject()
         .put("id", id)
         .put("path", info.path)
@@ -214,9 +249,19 @@ internal object PubkyBridge {
             is PubkyCoreException.Transport -> {
                 code = "PUBKY_TRANSPORT"
                 value.put("kind", "transport").put("message", error.details)
+                value.put("transportKind", when (error.kind) {
+                    TransportErrorKind.TIMEOUT -> "timeout"
+                    TransportErrorKind.CONNECTION -> "connection"
+                    TransportErrorKind.TLS_VERIFICATION -> "tlsVerification"
+                    TransportErrorKind.BODY -> "body"
+                    TransportErrorKind.DECODE -> "decode"
+                    TransportErrorKind.INVALID_REQUEST -> "invalidRequest"
+                    TransportErrorKind.OTHER -> "other"
+                })
             }
             is PubkyCoreException.Server -> {
                 code = "PUBKY_SERVER"
+                error.retryAfterSecs?.let { value.put("retryAfterSecs", it.toString()) }
                 value.put("kind", "server").put("status", error.status.toInt()).put("message", error.details)
             }
             is PubkyCoreException.Validation -> {

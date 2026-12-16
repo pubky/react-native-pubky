@@ -130,6 +130,42 @@ enum PubkyBridge {
         return try json(value)
     }
 
+    private static func rate(_ limit: RateQuotaLimit) -> [String: String] {
+        switch limit {
+        case .unlimited: return ["kind": "unlimited"]
+        case let .rate(value): return ["kind": "rate", "value": value]
+        }
+    }
+
+    private static func limits(_ limits: QuotaLimits) -> [String: Any] {
+        var result: [String: Any] = [:]
+        if let storage = limits.storageQuotaMb {
+            switch storage {
+            case .unlimited: result["storageQuotaMb"] = ["kind": "unlimited"]
+            case let .megabytes(value): result["storageQuotaMb"] = ["kind": "megabytes", "value": String(value)]
+            }
+        }
+        result["rateRead"] = limits.rateRead.map(rate)
+        result["rateWrite"] = limits.rateWrite.map(rate)
+        result["rateReadBurst"] = limits.rateReadBurst
+        result["rateWriteBurst"] = limits.rateWriteBurst
+        result["allowedWritePaths"] = limits.allowedWritePaths
+        return result
+    }
+
+    static func account(_ info: AccountInfo) throws -> String {
+        try json([
+            "pubky": info.pubky,
+            "createdAt": info.createdAt,
+            "disabled": info.disabled,
+            "usedBytes": String(info.usedBytes),
+            "quota": [
+                "effective": limits(info.quota.effective),
+                "overrides": limits(info.quota.overrides),
+            ],
+        ])
+    }
+
     static func lockInfo(_ id: String, _ info: StorageLockInfo) throws -> String {
         try json([
             "id": id,
@@ -162,11 +198,21 @@ enum PubkyBridge {
         switch error {
         case let error as PubkyCoreError:
             switch error {
-            case let .Transport(details):
+            case let .Transport(details, kind):
+                switch kind {
+                case .timeout: value["transportKind"] = "timeout"
+                case .connection: value["transportKind"] = "connection"
+                case .tlsVerification: value["transportKind"] = "tlsVerification"
+                case .body: value["transportKind"] = "body"
+                case .decode: value["transportKind"] = "decode"
+                case .invalidRequest: value["transportKind"] = "invalidRequest"
+                case .other: value["transportKind"] = "other"
+                }
                 code = "PUBKY_TRANSPORT"
                 value["kind"] = "transport"
                 value["message"] = details
-            case let .Server(status, details):
+            case let .Server(status, details, retryAfterSecs):
+                value["retryAfterSecs"] = retryAfterSecs.map(String.init)
                 code = "PUBKY_SERVER"
                 value["kind"] = "server"
                 value["status"] = Int(status)
@@ -288,8 +334,9 @@ final class PubkyBridgeState {
     }
 }
 
-private final class PubkyStorageEventListener: PubkyEventStreamListener {
-    weak var pubky: Pubky?
+// UniFFI callbacks can arrive on any thread. The weak emitter is only set at initialization.
+private final class PubkyStorageEventListener: PubkyEventStreamListener, @unchecked Sendable {
+    private weak var pubky: Pubky?
     let subscriptionId: String
     let bridgeState: PubkyBridgeState
 
