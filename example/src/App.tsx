@@ -69,6 +69,7 @@ export default function App() {
   const showAccount = async (): Promise<void> => {
     setLoadingAccount(true);
     let message = '';
+    let grantSecret: string | undefined;
     try {
       const signInRes = await signIn(SECRET_KEY, CLIENT_ID);
       if (signInRes.isErr()) {
@@ -76,7 +77,8 @@ export default function App() {
         return;
       }
 
-      const account = await getAccount(signInRes.value.grant_secret);
+      grantSecret = signInRes.value.grant_secret;
+      const account = await getAccount(grantSecret);
       if (account.isErr()) throw account.error;
       message = JSON.stringify(account.value, null, 2);
     } catch (error) {
@@ -91,6 +93,15 @@ export default function App() {
           error instanceof Error ? error.message : 'Failed to load account.';
       }
     } finally {
+      if (grantSecret !== undefined) {
+        let signOutFailed = false;
+        try {
+          signOutFailed = (await signOut(grantSecret)).isErr();
+        } catch {
+          signOutFailed = true;
+        }
+        if (signOutFailed) message += '\n\nWarning: Sign out failed.';
+      }
       setLoadingAccount(false);
     }
     Alert.alert('getAccount', message);
