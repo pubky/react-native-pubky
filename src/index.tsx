@@ -1328,6 +1328,12 @@ export async function startEventStream(
   storageEventSubscriptions.set(subscriptionId, subscriptions);
 
   const started = await typedResult('startEventStream', async () => {
+    const configJson = JSON.stringify({
+      paths: [],
+      live: false,
+      reverse: false,
+      ...config,
+    });
     const subscription = {
       id: subscriptionId,
       remove: () => stopEventStream(subscriptionId),
@@ -1338,10 +1344,7 @@ export async function startEventStream(
       // A later stop-all may have removed this subscription while it waited.
       if (!storageEventSubscriptions.has(subscriptionId)) return subscription;
     }
-    await Pubky.startStorageEventStream(
-      JSON.stringify({ paths: [], live: false, reverse: false, ...config }),
-      subscriptionId
-    );
+    await Pubky.startStorageEventStream(configJson, subscriptionId);
     // A stop can remove the listeners before the native stream registers.
     if (!storageEventSubscriptions.has(subscriptionId)) {
       await Pubky.stopStorageEventStream(subscriptionId);

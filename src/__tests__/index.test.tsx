@@ -243,7 +243,8 @@ it('routes storage events with nullable hashes to only the matching subscription
 it('stops only the stream that was still opening during stop-all', async () => {
   const opening = Promise.withResolvers<void>();
   native.startStorageEventStream.mockReturnValueOnce(opening.promise);
-  const config = { users: [{ publicKey: 'user' }] };
+  const user = { publicKey: 'user' };
+  const config = { users: [user], paths: ['/pub/example'], live: true };
   const pending = startEventStream(config, { onEvent: jest.fn() });
 
   const stopping = Promise.withResolvers<string>();
@@ -251,6 +252,9 @@ it('stops only the stream that was still opening during stop-all', async () => {
   const stop = stopAllEventStreams();
   const onEvent = jest.fn();
   const replacement = startEventStream(config, { onEvent });
+  user.publicKey = 'other';
+  config.paths[0] = '/pub/other';
+  config.live = false;
   expect(native.startStorageEventStream).toHaveBeenCalledTimes(1);
 
   stopping.resolve('0');
@@ -261,6 +265,17 @@ it('stops only the stream that was still opening during stop-all', async () => {
   const current = await replacement;
   expect(native.startStorageEventStream).toHaveBeenCalledTimes(2);
   if (current.isErr()) throw current.error;
+
+  expect(native.startStorageEventStream).toHaveBeenNthCalledWith(
+    2,
+    JSON.stringify({
+      paths: ['/pub/example'],
+      live: true,
+      reverse: false,
+      users: [{ publicKey: 'user' }],
+    }),
+    current.value.id
+  );
 
   opening.resolve();
   const late = await pending;
