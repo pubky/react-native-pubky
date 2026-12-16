@@ -114,6 +114,7 @@ const native = NativeModules.Pubky as {
   removeEventListener: jest.Mock;
   startStorageEventStream: jest.Mock;
   stopStorageEventStream: jest.Mock;
+  stopAllStorageEventStreams: jest.Mock;
   switchNetwork: jest.Mock;
 };
 
@@ -245,12 +246,20 @@ it('stops only the stream that was still opening during stop-all', async () => {
   const config = { users: [{ publicKey: 'user' }] };
   const pending = startEventStream(config, { onEvent: jest.fn() });
 
-  const stopped = await stopAllEventStreams();
+  const stopping = Promise.withResolvers<string>();
+  native.stopAllStorageEventStreams.mockReturnValueOnce(stopping.promise);
+  const stop = stopAllEventStreams();
+  const onEvent = jest.fn();
+  const replacement = startEventStream(config, { onEvent });
+  expect(native.startStorageEventStream).toHaveBeenCalledTimes(1);
+
+  stopping.resolve('0');
+  const stopped = await stop;
   if (stopped.isErr()) throw stopped.error;
   expect(native.stopStorageEventStream).not.toHaveBeenCalled();
 
-  const onEvent = jest.fn();
-  const current = await startEventStream(config, { onEvent });
+  const current = await replacement;
+  expect(native.startStorageEventStream).toHaveBeenCalledTimes(2);
   if (current.isErr()) throw current.error;
 
   opening.resolve();
@@ -266,6 +275,33 @@ it('stops only the stream that was still opening during stop-all', async () => {
   };
   emit('PubkyStorageEvent', { subscriptionId: current.value.id, event });
   expect(onEvent).toHaveBeenCalledWith(event);
+  await current.value.remove();
+});
+
+it('waits for all overlapping stops and skips a cancelled start', async () => {
+  const first = Promise.withResolvers<string>();
+  native.stopAllStorageEventStreams
+    .mockReturnValueOnce(first.promise)
+    .mockRejectedValueOnce(new Error('stop failed'));
+  const config = { users: [{ publicKey: 'user' }] };
+  const stop = stopAllEventStreams();
+  const cancelled = startEventStream(config, { onEvent: jest.fn() });
+  const laterStop = stopAllEventStreams();
+  const replacement = startEventStream(config, { onEvent: jest.fn() });
+
+  expect((await laterStop).isErr()).toBe(true);
+  expect(native.startStorageEventStream).not.toHaveBeenCalled();
+
+  first.resolve('0');
+  await stop;
+  await cancelled;
+  const current = await replacement;
+  if (current.isErr()) throw current.error;
+  expect(native.startStorageEventStream).toHaveBeenCalledTimes(1);
+  expect(native.startStorageEventStream).toHaveBeenCalledWith(
+    expect.any(String),
+    current.value.id
+  );
   await current.value.remove();
 });
 
