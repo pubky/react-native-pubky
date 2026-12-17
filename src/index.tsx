@@ -1321,6 +1321,7 @@ export async function signInGrantBlocking(
 type NativeEventSubscription = { remove(): void };
 
 const storageEventSubscriptions = new Map<string, NativeEventSubscription[]>();
+const pendingStreamStops = new Set<Promise<Result<UInt64String>>>();
 let storageEventSequence = 0;
 
 const removeLocalStorageEventSubscription = (subscriptionId: string): void => {
@@ -1383,18 +1384,28 @@ export async function startEventStream(
   storageEventSubscriptions.set(subscriptionId, subscriptions);
 
   const started = await typedResult('startEventStream', async () => {
-    await Pubky.startStorageEventStream(
-      JSON.stringify({ paths: [], live: false, reverse: false, ...config }),
-      subscriptionId
-    );
+    const configJson = JSON.stringify({
+      paths: [],
+      live: false,
+      reverse: false,
+      ...config,
+    });
+    const subscription = {
+      id: subscriptionId,
+      remove: () => stopEventStream(subscriptionId),
+    };
+    // A native stop-all cancels even streams opened after it was requested.
+    if (pendingStreamStops.size) {
+      await Promise.all(pendingStreamStops);
+      // A later stop-all may have removed this subscription while it waited.
+      if (!storageEventSubscriptions.has(subscriptionId)) return subscription;
+    }
+    await Pubky.startStorageEventStream(configJson, subscriptionId);
     // A stop can remove the listeners before the native stream registers.
     if (!storageEventSubscriptions.has(subscriptionId)) {
       await Pubky.stopStorageEventStream(subscriptionId);
     }
-    return {
-      id: subscriptionId,
-      remove: () => stopEventStream(subscriptionId),
-    };
+    return subscription;
   });
 
   if (started.isErr()) {
@@ -1416,9 +1427,15 @@ export async function stopAllEventStreams(): Promise<Result<UInt64String>> {
   [...storageEventSubscriptions.keys()].forEach(
     removeLocalStorageEventSubscription
   );
-  return typedResult('stopAllEventStreams', () =>
+  const stopping = typedResult<UInt64String>('stopAllEventStreams', () =>
     Pubky.stopAllStorageEventStreams()
   );
+  pendingStreamStops.add(stopping);
+  try {
+    return await stopping;
+  } finally {
+    pendingStreamStops.delete(stopping);
+  }
 }
 
 export async function acquireStorageLock(
