@@ -629,13 +629,14 @@ export type DispatchRefusal =
 export type DispatchPending = 'retry' | 'clock';
 
 /**
- * The first Dispatch code in an error, and whether it is a refusal or a kept approval. Only the
- * first counts: text quoted after it (a server's reply) can't change what the call reported.
+ * The Dispatch code an error starts with, and whether it is a refusal or a kept approval. Both
+ * bridges pass the native message as is, code first; a code quoted later (a path, a server's
+ * reply) doesn't count.
  */
 function dispatchCode(
   message: string
 ): ['refused' | 'pending', string] | undefined {
-  const match = /dispatch-(refused|pending)\/([a-z-]+):/.exec(message);
+  const match = /^dispatch-(refused|pending)\/([a-z-]+):/.exec(message);
   return match
     ? [match[1] as 'refused' | 'pending', match[2] ?? '']
     : undefined;

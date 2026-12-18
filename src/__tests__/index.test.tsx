@@ -605,13 +605,19 @@ it('bridges Dispatch app revocation and reads refusal codes', async () => {
   ).toBe('no-dispatch');
   expect(
     dispatchRefusal({
-      message: 'Validation: dispatch-refused/first-account-present: signer',
+      message: 'dispatch-refused/first-account-present: signer',
     })
   ).toBe('first-account-present');
   expect(dispatchRefusal({ message: 'dispatch-refused/new-thing: x' })).toBe(
     undefined
   );
   expect(dispatchRefusal({ message: 'network down' })).toBe(undefined);
+  // A code quoted inside another error (here a store path) is no status.
+  expect(
+    dispatchPending({
+      message: 'cannot exclude /x/dispatch-pending/retry: store from backup',
+    })
+  ).toBe(undefined);
   expect(
     isDispatchEnrollmentUrl(
       'pubkyring://signin_grant?x-pubky-dispatch-request=e30'
