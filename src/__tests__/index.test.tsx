@@ -46,6 +46,7 @@ jest.mock('react-native', () => {
     getAccount: jest.fn(),
     listGrants: jest.fn(),
     dispatchReviewRequest: jest.fn(),
+    dispatchApproveRequest: jest.fn(),
     dispatchResume: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
     startStorageEventStream: jest.fn(async () => undefined),
@@ -90,6 +91,7 @@ import {
   grantSignedApproval,
   getAccount,
   listGrants,
+  dispatchApproveRequest,
   dispatchResume,
   dispatchReviewRequest,
   isDispatchEnrollmentUrl,
@@ -120,6 +122,7 @@ const native = NativeModules.Pubky as {
   getAccount: jest.Mock;
   listGrants: jest.Mock;
   dispatchReviewRequest: jest.Mock;
+  dispatchApproveRequest: jest.Mock;
   dispatchResume: jest.Mock;
   removeEventListener: jest.Mock;
   startStorageEventStream: jest.Mock;
@@ -238,7 +241,20 @@ it('bridges Dispatch enrollment review and resume', async () => {
     'key'
   );
   expect(reviewed.isOk() && reviewed.value).toStrictEqual(review);
+  expect(isDispatchEnrollmentUrl(`https://x.example/${url.slice(12)}`)).toBe(
+    false
+  );
+  native.dispatchApproveRequest.mockResolvedValueOnce(null);
+  const approved = await dispatchApproveRequest(url, 'secret', '/store', 'key');
+  expect(native.dispatchApproveRequest).toHaveBeenCalledWith(
+    url,
+    'secret',
+    '/store',
+    'key'
+  );
+  expect(approved.isOk()).toBe(true);
   const resumed = await dispatchResume('secret', '/store', 'key');
+  expect(native.dispatchResume).toHaveBeenCalledWith('secret', '/store', 'key');
   expect(resumed.isOk() && resumed.value).toBe(2);
 });
 

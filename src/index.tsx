@@ -575,7 +575,11 @@ export interface DispatchEnrollmentReview {
 
 /** Whether a `pubkyauth://` URL asks to enroll an app in Pubky Dispatch. */
 export function isDispatchEnrollmentUrl(authUrl: string): boolean {
-  return /[?&]x-pubky-dispatch-request=/.test(authUrl);
+  const [beforeFragment] = authUrl.split('#');
+  return (
+    authUrl.startsWith('pubkyauth:') &&
+    /[?&]x-pubky-dispatch-request=/.test(beforeFragment ?? '')
+  );
 }
 
 /**
