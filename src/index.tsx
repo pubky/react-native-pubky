@@ -613,10 +613,24 @@ export type DispatchRefusal =
 export type DispatchPending = 'retry' | 'clock';
 
 /** The pending reason an error from a Dispatch call carries, if it is one. */
+/**
+ * The first Dispatch code in an error, and whether it is a refusal or a kept approval. Only the
+ * first counts: text quoted after it (a server's reply) can't change what the call reported.
+ */
+function dispatchCode(
+  message: string
+): ['refused' | 'pending', string] | undefined {
+  const match = /dispatch-(refused|pending)\/([a-z-]+):/.exec(message);
+  return match
+    ? [match[1] as 'refused' | 'pending', match[2] ?? '']
+    : undefined;
+}
+
 export function dispatchPending(error: {
   message: string;
 }): DispatchPending | undefined {
-  const code = /dispatch-pending\/([a-z-]+):/.exec(error.message)?.[1];
+  const [kind, code] = dispatchCode(error.message) ?? [];
+  if (kind !== 'pending') return undefined;
   return code === 'retry' || code === 'clock' ? code : undefined;
 }
 
@@ -624,7 +638,8 @@ export function dispatchPending(error: {
 export function dispatchRefusal(error: {
   message: string;
 }): DispatchRefusal | undefined {
-  const code = /dispatch-refused\/([a-z-]+):/.exec(error.message)?.[1];
+  const [kind, code] = dispatchCode(error.message) ?? [];
+  if (kind !== 'refused') return undefined;
   const known: DispatchRefusal[] = [
     'no-dispatch',
     'other-pubky',

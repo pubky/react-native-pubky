@@ -590,8 +590,11 @@ await dispatchResume(secretKey, storeDir, storeKey);
 
 // When the user revokes an app's access: revoke its Dispatch enrollment too. Its App ID is
 // never approved again, so the app enrolls again with new keys.
-if ((await dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey)).value) {
-  await dispatchRevokeApp(clientId, secretKey, storeDir, storeKey);
+const enrolled = await dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey);
+if (enrolled.isErr()) throw enrolled.error; // revoke nothing until this is known
+if (enrolled.value) {
+  const revoked = await dispatchRevokeApp(clientId, secretKey, storeDir, storeKey);
+  if (revoked.isErr()) throw revoked.error; // keep the app's access until it succeeds
 }
 ```
 

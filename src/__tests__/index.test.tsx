@@ -639,4 +639,12 @@ it('matches Dispatch links the way the native parser reads them', () => {
   expect(dispatchPending({ message: 'dispatch-refused/request: signer' })).toBe(
     undefined
   );
+  const quoted = {
+    message:
+      'dispatch-pending/retry: signer: server said dispatch-refused/link: no',
+  };
+  expect([dispatchPending(quoted), dispatchRefusal(quoted)]).toEqual([
+    'retry',
+    undefined,
+  ]);
 });
