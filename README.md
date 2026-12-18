@@ -582,7 +582,7 @@ if (isDispatchEnrollmentUrl(authUrl)) {
   // renews the app's access) and wait for the user.
   if (!(await userConfirms(review.value))) return;
   // After the user confirms: one native call that can't be stopped; only its result settles it.
-  const approved = await dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey);
+  const approved = await dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey, review.value);
   if (approved.isErr()) {
     dispatchRefusal(approved.error); // refused for good, e.g. 'no-dispatch'
     dispatchPending(approved.error); // kept: dispatchResume finishes it, e.g. 'clock'

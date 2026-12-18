@@ -432,9 +432,9 @@ class PubkyModule(reactContext: ReactApplicationContext) :
         }
 
     @ReactMethod
-    fun dispatchApproveRequest(authUrl: String, secretKey: String, storeDir: String, storeKey: String, promise: Promise) =
+    fun dispatchApproveRequest(authUrl: String, secretKey: String, storeDir: String, storeKey: String, renews: Boolean, dispatchOrigin: String, promise: Promise) =
         runBinding("dispatchApproveRequest", promise) {
-            uniffi.pubkycore.dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey)
+            uniffi.pubkycore.dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey, renews, dispatchOrigin)
             null
         }
 

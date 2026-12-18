@@ -192,7 +192,8 @@ enum PubkyBridge {
     static func excludeFromBackup(_ path: String) throws {
         guard path.hasPrefix("/") else { return }
         var url = URL(fileURLWithPath: path, isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        // Readable by this user only, as the signer store makes it itself.
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try url.setResourceValues(values)

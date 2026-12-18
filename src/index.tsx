@@ -698,15 +698,25 @@ export async function dispatchReviewRequest(
 /**
  * Approve a Dispatch enrollment request the user confirmed: enroll the identity if needed,
  * sign the approval, hand it to the app, then grant exactly the requested capabilities.
+ * `review` is the review the user confirmed: approval refuses a renewal it didn't show, or a
+ * Dispatch other than the one it showed.
  */
 export async function dispatchApproveRequest(
   authUrl: string,
   secretKey: string,
   storeDir: string,
-  storeKey: string
+  storeKey: string,
+  review: Pick<DispatchEnrollmentReview, 'renews' | 'dispatchOrigin'>
 ): Promise<Result<void>> {
   return typedResult('dispatchApproveRequest', async () => {
-    await Pubky.dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey);
+    await Pubky.dispatchApproveRequest(
+      authUrl,
+      secretKey,
+      storeDir,
+      storeKey,
+      review.renews,
+      review.dispatchOrigin
+    );
   });
 }
 

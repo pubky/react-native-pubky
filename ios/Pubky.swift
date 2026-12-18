@@ -245,12 +245,12 @@ class Pubky: RCTEventEmitter {
         }
     }
 
-    @objc(dispatchApproveRequest:secretKey:storeDir:storeKey:withResolver:withRejecter:)
-    func dispatchApproveRequest(_ authUrl: String, secretKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    @objc(dispatchApproveRequest:secretKey:storeDir:storeKey:renews:dispatchOrigin:withResolver:withRejecter:)
+    func dispatchApproveRequest(_ authUrl: String, secretKey: String, storeDir: String, storeKey: String, renews: Bool, dispatchOrigin: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
             do {
                 try PubkyBridge.excludeFromBackup(storeDir)
-                try react_native_pubky.dispatchApproveRequest(authUrl: authUrl, secretKey: secretKey, storeDir: storeDir, storeKey: storeKey)
+                try react_native_pubky.dispatchApproveRequest(authUrl: authUrl, secretKey: secretKey, storeDir: storeDir, storeKey: storeKey, renews: renews, dispatchOrigin: dispatchOrigin)
                 resolve(nil)
             } catch { PubkyBridge.reject(error, operation: "dispatchApproveRequest", reject: reject) }
         }

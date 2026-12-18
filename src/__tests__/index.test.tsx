@@ -254,12 +254,20 @@ it('bridges Dispatch enrollment review and resume', async () => {
     false
   );
   native.dispatchApproveRequest.mockResolvedValueOnce(null);
-  const approved = await dispatchApproveRequest(url, 'secret', '/store', 'key');
+  const approved = await dispatchApproveRequest(
+    url,
+    'secret',
+    '/store',
+    'key',
+    review
+  );
   expect(native.dispatchApproveRequest).toHaveBeenCalledWith(
     url,
     'secret',
     '/store',
-    'key'
+    'key',
+    review.renews,
+    review.dispatchOrigin
   );
   expect(approved.isOk()).toBe(true);
   const resumed = await dispatchResume('secret', '/store', 'key');
