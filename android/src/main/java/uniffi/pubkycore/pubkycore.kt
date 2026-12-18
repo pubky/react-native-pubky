@@ -920,6 +920,12 @@ internal open class UniffiVTableCallbackInterfacePubkyEventStreamListener(
 
 
 
+
+
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -960,6 +966,12 @@ fun uniffi_pubkycore_checksum_func_delete_file(
 fun uniffi_pubkycore_checksum_func_delete_with_session(
 ): Short
 fun uniffi_pubkycore_checksum_func_derive_grant_encryption_key(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_approve_request(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_resume(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_review_request(
 ): Short
 fun uniffi_pubkycore_checksum_func_generate_mnemonic_phrase(
 ): Short
@@ -1189,6 +1201,12 @@ fun uniffi_pubkycore_fn_func_delete_file(`url`: RustBuffer.ByValue,`secretKey`: 
 fun uniffi_pubkycore_fn_func_delete_with_session(`url`: RustBuffer.ByValue,`sessionSecret`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_pubkycore_fn_func_derive_grant_encryption_key(`sessionSecret`: RustBuffer.ByValue,`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_pubkycore_fn_func_dispatch_approve_request(`authUrl`: RustBuffer.ByValue,`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_pubkycore_fn_func_dispatch_resume(`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Int
+fun uniffi_pubkycore_fn_func_dispatch_review_request(`authUrl`: RustBuffer.ByValue,`publicKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_pubkycore_fn_func_generate_mnemonic_phrase(uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -1465,6 +1483,15 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_derive_grant_encryption_key() != 46496.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_approve_request() != 7920.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_resume() != 13523.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_review_request() != 27945.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_generate_mnemonic_phrase() != 38398.toShort()) {
@@ -4517,6 +4544,53 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
     uniffiRustCallWithError(PubkyCoreException) { _status ->
     UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_derive_grant_encryption_key(
         FfiConverterString.lower(`sessionSecret`),FfiConverterString.lower(`path`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Approve the enrollment request the user confirmed: enroll the identity at its Dispatch if
+         * it has none yet, sign the approval, post its companion claim to the auth request's relay,
+         * then grant exactly the approved capabilities (signer host guide 3.2).
+         *
+         * The confirmed request is kept in the store until the app has it, so [`dispatch_resume`]
+         * finishes it after a failure.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchApproveRequest`(`authUrl`: kotlin.String, `secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String)
+        = 
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_approve_request(
+        FfiConverterString.lower(`authUrl`),FfiConverterString.lower(`secretKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
+}
+    
+    
+
+        /**
+         * Finish the approvals of this identity that were confirmed but not delivered, then run the
+         * signer's periodic work (signer host guide 2.14, 3.1, 3.2). Returns how many approvals it
+         * delivered. Call it at each start and from time to time.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchResume`(`secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_resume(
+        FfiConverterString.lower(`secretKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Check an enrollment request carried by a Pubky Auth URL for the identity `public_key`
+         * (z-base-32) and say what approving it grants, as the JSON of a
+         * [`DispatchEnrollmentReview`]. Sends nothing and signs nothing.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchReviewRequest`(`authUrl`: kotlin.String, `publicKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_review_request(
+        FfiConverterString.lower(`authUrl`),FfiConverterString.lower(`publicKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
 }
     )
     }

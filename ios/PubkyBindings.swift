@@ -186,6 +186,16 @@ enum PubkyBridge {
         return try json(value)
     }
 
+    /// Create the Dispatch store directory and keep it out of iCloud and device backups: its
+    /// key never leaves this device, so a restored copy couldn't be opened.
+    static func excludeFromBackup(_ path: String) throws {
+        var url = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try url.setResourceValues(values)
+    }
+
     static func reject(_ error: Error, operation: String, reject: RCTPromiseRejectBlock) {
         let (code, message) = errorPayload(error, operation: operation)
         reject(code, message, error as NSError)

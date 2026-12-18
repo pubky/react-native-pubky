@@ -45,6 +45,8 @@ jest.mock('react-native', () => {
     parseAuthUrl: jest.fn(),
     getAccount: jest.fn(),
     listGrants: jest.fn(),
+    dispatchReviewRequest: jest.fn(),
+    dispatchResume: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
     startStorageEventStream: jest.fn(async () => undefined),
     stopStorageEventStream: jest.fn(async () => true),
@@ -88,6 +90,9 @@ import {
   grantSignedApproval,
   getAccount,
   listGrants,
+  dispatchResume,
+  dispatchReviewRequest,
+  isDispatchEnrollmentUrl,
   parseAuthUrl,
   publicList,
   publicStats,
@@ -114,6 +119,8 @@ const native = NativeModules.Pubky as {
   parseAuthUrl: jest.Mock;
   getAccount: jest.Mock;
   listGrants: jest.Mock;
+  dispatchReviewRequest: jest.Mock;
+  dispatchResume: jest.Mock;
   removeEventListener: jest.Mock;
   startStorageEventStream: jest.Mock;
   stopStorageEventStream: jest.Mock;
@@ -200,6 +207,39 @@ it('reads account usage and keeps effective limits separate from overrides', asy
   const result = await getAccount('grant-secret');
   expect(native.getAccount).toHaveBeenCalledWith('grant-secret');
   expect(result.isOk() && result.value).toStrictEqual(account);
+});
+
+it('bridges Dispatch enrollment review and resume', async () => {
+  const url =
+    'pubkyauth://signin_grant?caps=/pub/x/:rw&x-pubky-dispatch-claim=pubky-dispatch.v1.approval&x-pubky-dispatch-request=e30';
+  const review = {
+    appId: 'app',
+    clientId: 'to.bitkit',
+    scopes: ['paykit_pay'],
+    permissions: ['pay'],
+    keyedScopes: [],
+    grantPaths: [{ path: '/pub/paykit/', purpose: 'payments' }],
+    capabilities: '/pub/x/:rw',
+    dispatchOrigin: 'https://dispatch.example',
+    enrolled: false,
+  };
+  native.dispatchReviewRequest.mockResolvedValueOnce(JSON.stringify(review));
+  native.dispatchResume.mockResolvedValueOnce(2);
+
+  expect(isDispatchEnrollmentUrl(url)).toBe(true);
+  expect(
+    isDispatchEnrollmentUrl('pubkyauth://signin_grant?caps=/pub/x/:rw')
+  ).toBe(false);
+  const reviewed = await dispatchReviewRequest(url, 'pubky', '/store', 'key');
+  expect(native.dispatchReviewRequest).toHaveBeenCalledWith(
+    url,
+    'pubky',
+    '/store',
+    'key'
+  );
+  expect(reviewed.isOk() && reviewed.value).toStrictEqual(review);
+  const resumed = await dispatchResume('secret', '/store', 'key');
+  expect(resumed.isOk() && resumed.value).toBe(2);
 });
 
 it('preserves the cause of a transport failure', async () => {

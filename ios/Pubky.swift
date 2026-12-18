@@ -234,6 +234,37 @@ class Pubky: RCTEventEmitter {
         }
     }
 
+    @objc(dispatchReviewRequest:publicKey:storeDir:storeKey:withResolver:withRejecter:)
+    func dispatchReviewRequest(_ authUrl: String, publicKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                try PubkyBridge.excludeFromBackup(storeDir)
+                resolve(try react_native_pubky.dispatchReviewRequest(authUrl: authUrl, publicKey: publicKey, storeDir: storeDir, storeKey: storeKey))
+            } catch { PubkyBridge.reject(error, operation: "dispatchReviewRequest", reject: reject) }
+        }
+    }
+
+    @objc(dispatchApproveRequest:secretKey:storeDir:storeKey:withResolver:withRejecter:)
+    func dispatchApproveRequest(_ authUrl: String, secretKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                try PubkyBridge.excludeFromBackup(storeDir)
+                try react_native_pubky.dispatchApproveRequest(authUrl: authUrl, secretKey: secretKey, storeDir: storeDir, storeKey: storeKey)
+                resolve(nil)
+            } catch { PubkyBridge.reject(error, operation: "dispatchApproveRequest", reject: reject) }
+        }
+    }
+
+    @objc(dispatchResume:storeDir:storeKey:withResolver:withRejecter:)
+    func dispatchResume(_ secretKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                try PubkyBridge.excludeFromBackup(storeDir)
+                resolve(NSNumber(value: try react_native_pubky.dispatchResume(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey)))
+            } catch { PubkyBridge.reject(error, operation: "dispatchResume", reject: reject) }
+        }
+    }
+
     @objc(revokeGrant:grantId:withResolver:withRejecter:)
     func revokeGrant(_ sessionSecret: String, grantId: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {

@@ -426,6 +426,25 @@ class PubkyModule(reactContext: ReactApplicationContext) :
         runBinding("listGrants", promise) { uniffi.pubkycore.listGrants(sessionSecret) }
 
     @ReactMethod
+    fun dispatchReviewRequest(authUrl: String, publicKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchReviewRequest", promise) {
+            uniffi.pubkycore.dispatchReviewRequest(authUrl, publicKey, storeDir, storeKey)
+        }
+
+    @ReactMethod
+    fun dispatchApproveRequest(authUrl: String, secretKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchApproveRequest", promise) {
+            uniffi.pubkycore.dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey)
+            null
+        }
+
+    @ReactMethod
+    fun dispatchResume(secretKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchResume", promise) {
+            uniffi.pubkycore.dispatchResume(secretKey, storeDir, storeKey).toInt()
+        }
+
+    @ReactMethod
     fun revokeGrant(sessionSecret: String, grantId: String, promise: Promise) {
         CoroutineScope(Dispatchers.IO).launch {
             try {

@@ -545,6 +545,88 @@ export async function listGrants(
   );
 }
 
+/** A path a protocol adds to the app's grant, with what it is for. */
+export interface DispatchGrantPath {
+  path: string;
+  purpose: string;
+}
+
+/** What the user approves when an app asks to enroll in Pubky Dispatch through Pubky Auth. */
+export interface DispatchEnrollmentReview {
+  /** The App ID, z-base-32. */
+  appId: string;
+  /** The client ID the app names itself with in the auth request. */
+  clientId: string;
+  /** The scopes asked for. */
+  scopes: string[];
+  /** The Dispatch permissions the app's certificate will carry. */
+  permissions: string[];
+  /** The scopes whose shared data keys the approval hands to the app. */
+  keyedScopes: string[];
+  /** The paths the protocols add to the app's grant. */
+  grantPaths: DispatchGrantPath[];
+  /** The Homeserver capabilities the grant gives: exactly the auth request's. */
+  capabilities: string;
+  /** The Dispatch the identity is enrolled at, or will be enrolled at on approval. */
+  dispatchOrigin: string;
+  /** When false, approving first enrolls the identity at `dispatchOrigin`. */
+  enrolled: boolean;
+}
+
+/** Whether a `pubkyauth://` URL asks to enroll an app in Pubky Dispatch. */
+export function isDispatchEnrollmentUrl(authUrl: string): boolean {
+  return /[?&]x-pubky-dispatch-request=/.test(authUrl);
+}
+
+/**
+ * Check a Dispatch enrollment request carried by a Pubky Auth URL for the identity `publicKey`
+ * and say what approving it grants. Signs and sends nothing, and needs no secret key.
+ *
+ * `storeDir` is an absolute directory for this device's Dispatch signer, kept out of backups.
+ * `storeKey` is 64 hex characters, generated once and kept in device-only secure storage.
+ */
+export async function dispatchReviewRequest(
+  authUrl: string,
+  publicKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<DispatchEnrollmentReview>> {
+  return typedResult('dispatchReviewRequest', async () =>
+    parseNativeJson<DispatchEnrollmentReview>(
+      await Pubky.dispatchReviewRequest(authUrl, publicKey, storeDir, storeKey)
+    )
+  );
+}
+
+/**
+ * Approve a Dispatch enrollment request the user confirmed: enroll the identity if needed,
+ * sign the approval, hand it to the app, then grant exactly the requested capabilities.
+ */
+export async function dispatchApproveRequest(
+  authUrl: string,
+  secretKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<void>> {
+  return typedResult('dispatchApproveRequest', async () => {
+    await Pubky.dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey);
+  });
+}
+
+/**
+ * Finish approvals a failure interrupted and run the Dispatch signer's periodic work. Returns
+ * how many approvals it delivered. Call it at start and from time to time.
+ */
+export async function dispatchResume(
+  secretKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<number>> {
+  return typedResult('dispatchResume', async () =>
+    Number(await Pubky.dispatchResume(secretKey, storeDir, storeKey))
+  );
+}
+
 /** Revoke a grant. Revoking a `parent` also revokes its children. */
 export async function revokeGrant(
   sessionSecret: string,
