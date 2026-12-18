@@ -612,7 +612,6 @@ export type DispatchRefusal =
  */
 export type DispatchPending = 'retry' | 'clock';
 
-/** The pending reason an error from a Dispatch call carries, if it is one. */
 /**
  * The first Dispatch code in an error, and whether it is a refusal or a kept approval. Only the
  * first counts: text quoted after it (a server's reply) can't change what the call reported.
@@ -626,6 +625,7 @@ function dispatchCode(
     : undefined;
 }
 
+/** The pending reason an error from a Dispatch call carries, if it is one. */
 export function dispatchPending(error: {
   message: string;
 }): DispatchPending | undefined {
