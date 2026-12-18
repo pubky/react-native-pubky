@@ -446,7 +446,7 @@ int8_t uniffi_pubkycore_fn_func_dispatch_app_enrolled(RustBuffer client_id, Rust
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_APPROVE_REQUEST
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_APPROVE_REQUEST
-void uniffi_pubkycore_fn_func_dispatch_approve_request(RustBuffer auth_url, RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, int8_t renews, RustBuffer dispatch_origin, RustCallStatus *_Nonnull out_status
+void uniffi_pubkycore_fn_func_dispatch_approve_request(RustBuffer auth_url, RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustBuffer review, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_RESUME

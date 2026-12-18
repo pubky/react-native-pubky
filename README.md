@@ -581,6 +581,8 @@ if (isDispatchEnrollmentUrl(authUrl)) {
   // Show review.value (permissions, keyed scopes, grant paths, Dispatch, and whether it
   // renews the app's access) and wait for the user.
   if (!(await userConfirms(review.value))) return;
+  // The first approval needs a store key: generate it once and keep it in device-only storage.
+  if (!storeKey) storeKey = await createAndSaveStoreKey(); // e.g. with generateSecretKey
   // After the user confirms: one native call that can't be stopped; only its result settles it.
   const approved = await dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey, review.value);
   if (approved.isErr()) {
@@ -589,16 +591,22 @@ if (isDispatchEnrollmentUrl(authUrl)) {
   }
 }
 
-// At each start, with the key unlocked: finish kept approvals and the signer's periodic work.
+// At each start, with the key unlocked: finish kept approvals and revocations, and the
+// signer's periodic work.
 await dispatchResume(secretKey, storeDir, storeKey);
 
 // When the user revokes an app's access: revoke its Dispatch enrollment too. Its App ID is
 // never approved again, so the app enrolls again with new keys.
+// `true` also means an approval kept but not signed yet, or a revocation still kept: revoking
+// cancels or finishes it.
 const enrolled = await dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey);
 if (enrolled.isErr()) throw enrolled.error; // revoke nothing until this is known
 if (enrolled.value) {
   const revoked = await dispatchRevokeApp(clientId, secretKey, storeDir, storeKey);
-  if (revoked.isErr()) throw revoked.error; // keep the app's access until it succeeds
+  // Refused, or failed on something else: keep the app's access, and let the user try again.
+  // Pending: the revocation is kept and dispatchResume finishes it (it doesn't say which app),
+  // so go on and revoke the app's Homeserver access now.
+  if (revoked.isErr() && !dispatchPending(revoked.error)) throw revoked.error;
 }
 ```
 

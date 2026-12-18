@@ -245,12 +245,13 @@ class Pubky: RCTEventEmitter {
         }
     }
 
-    @objc(dispatchApproveRequest:secretKey:storeDir:storeKey:renews:dispatchOrigin:withResolver:withRejecter:)
-    func dispatchApproveRequest(_ authUrl: String, secretKey: String, storeDir: String, storeKey: String, renews: Bool, dispatchOrigin: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    @objc(dispatchApproveRequest:secretKey:storeDir:storeKey:review:withResolver:withRejecter:)
+    func dispatchApproveRequest(_ authUrl: String, secretKey: String, storeDir: String, storeKey: String, review: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
             do {
-                try PubkyBridge.excludeFromBackup(storeDir)
-                try react_native_pubky.dispatchApproveRequest(authUrl: authUrl, secretKey: secretKey, storeDir: storeDir, storeKey: storeKey, renews: renews, dispatchOrigin: dispatchOrigin)
+                // An empty key is refused natively: the folder is left alone.
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
+                try react_native_pubky.dispatchApproveRequest(authUrl: authUrl, secretKey: secretKey, storeDir: storeDir, storeKey: storeKey, review: review)
                 resolve(nil)
             } catch { PubkyBridge.reject(error, operation: "dispatchApproveRequest", reject: reject) }
         }

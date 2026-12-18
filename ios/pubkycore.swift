@@ -3737,19 +3737,19 @@ public func dispatchAppEnrolled(clientId: String, publicKey: String, storeDir: S
  * it has none yet, sign the approval, post its companion claim to the auth request's relay,
  * then grant exactly the approved capabilities (signer host guide 3.2).
  *
- * `renews` and `dispatch_origin` are the review's the user confirmed: approval refuses a
- * renewal the review didn't show, or a Dispatch other than the one it showed. The confirmed
+ * `review` is the JSON of the [`DispatchEnrollmentReview`] the user confirmed, as
+ * [`dispatch_review_request`] gave it: approval refuses a review of another request or for
+ * another identity, a renewal the review didn't show, or a Dispatch other than the one it showed. The confirmed
  * request is kept in the store until the app has it, so
  * [`dispatch_resume`] finishes it after a failure.
  */
-public func dispatchApproveRequest(authUrl: String, secretKey: String, storeDir: String, storeKey: String, renews: Bool, dispatchOrigin: String)throws   {try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
+public func dispatchApproveRequest(authUrl: String, secretKey: String, storeDir: String, storeKey: String, review: String)throws   {try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
     uniffi_pubkycore_fn_func_dispatch_approve_request(
         FfiConverterString.lower(authUrl),
         FfiConverterString.lower(secretKey),
         FfiConverterString.lower(storeDir),
         FfiConverterString.lower(storeKey),
-        FfiConverterBool.lower(renews),
-        FfiConverterString.lower(dispatchOrigin),$0
+        FfiConverterString.lower(review),$0
     )
 }
 }
@@ -4320,7 +4320,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pubkycore_checksum_func_dispatch_app_enrolled() != 49558) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pubkycore_checksum_func_dispatch_approve_request() != 29003) {
+    if (uniffi_pubkycore_checksum_func_dispatch_approve_request() != 10517) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pubkycore_checksum_func_dispatch_resume() != 46676) {

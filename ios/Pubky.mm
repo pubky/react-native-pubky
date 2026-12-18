@@ -105,8 +105,7 @@ RCT_EXTERN_METHOD(dispatchApproveRequest:(NSString *)authUrl
                   secretKey:(NSString *)secretKey
                   storeDir:(NSString *)storeDir
                   storeKey:(NSString *)storeKey
-                  renews:(BOOL)renews
-                  dispatchOrigin:(NSString *)dispatchOrigin
+                  review:(NSString *)review
                   withResolver:(RCTPromiseResolveBlock)resolve
                   withRejecter:(RCTPromiseRejectBlock)reject)
 

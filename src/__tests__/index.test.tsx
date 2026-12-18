@@ -224,6 +224,8 @@ it('bridges Dispatch enrollment review and resume', async () => {
   const url =
     'pubkyauth://signin_grant?caps=/pub/x/:rw&x-pubky-dispatch-claim=pubky-dispatch.v1.approval&x-pubky-dispatch-request=e30';
   const review = {
+    request: 'ab',
+    identity: 'pubky',
     appId: 'app',
     clientId: 'to.bitkit',
     scopes: ['paykit_pay'],
@@ -261,14 +263,20 @@ it('bridges Dispatch enrollment review and resume', async () => {
     'key',
     review
   );
+  // The whole review the user confirmed, a renewal included, goes to native.
   expect(native.dispatchApproveRequest).toHaveBeenCalledWith(
     url,
     'secret',
     '/store',
     'key',
-    review.renews,
-    review.dispatchOrigin
+    JSON.stringify(review)
   );
+  const renewal = { ...review, renews: true };
+  native.dispatchApproveRequest.mockResolvedValueOnce(null);
+  await dispatchApproveRequest(url, 'secret', '/store', 'key', renewal);
+  expect(
+    JSON.parse(native.dispatchApproveRequest.mock.calls.at(-1)[4]).renews
+  ).toBe(true);
   expect(approved.isOk()).toBe(true);
   const resumed = await dispatchResume('secret', '/store', 'key');
   expect(native.dispatchResume).toHaveBeenCalledWith('secret', '/store', 'key');

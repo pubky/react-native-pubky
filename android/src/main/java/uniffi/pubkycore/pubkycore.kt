@@ -1212,7 +1212,7 @@ fun uniffi_pubkycore_fn_func_derive_grant_encryption_key(`sessionSecret`: RustBu
 ): RustBuffer.ByValue
 fun uniffi_pubkycore_fn_func_dispatch_app_enrolled(`clientId`: RustBuffer.ByValue,`publicKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
-fun uniffi_pubkycore_fn_func_dispatch_approve_request(`authUrl`: RustBuffer.ByValue,`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,`renews`: Byte,`dispatchOrigin`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+fun uniffi_pubkycore_fn_func_dispatch_approve_request(`authUrl`: RustBuffer.ByValue,`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,`review`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
 fun uniffi_pubkycore_fn_func_dispatch_resume(`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Int
@@ -1500,7 +1500,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pubkycore_checksum_func_dispatch_app_enrolled() != 49558.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pubkycore_checksum_func_dispatch_approve_request() != 29003.toShort()) {
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_approve_request() != 10517.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_dispatch_resume() != 46676.toShort()) {
@@ -4587,16 +4587,17 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
          * it has none yet, sign the approval, post its companion claim to the auth request's relay,
          * then grant exactly the approved capabilities (signer host guide 3.2).
          *
-         * `renews` and `dispatch_origin` are the review's the user confirmed: approval refuses a
-         * renewal the review didn't show, or a Dispatch other than the one it showed. The confirmed
+         * `review` is the JSON of the [`DispatchEnrollmentReview`] the user confirmed, as
+         * [`dispatch_review_request`] gave it: approval refuses a review of another request or for
+         * another identity, a renewal the review didn't show, or a Dispatch other than the one it showed. The confirmed
          * request is kept in the store until the app has it, so
          * [`dispatch_resume`] finishes it after a failure.
          */
-    @Throws(PubkyCoreException::class) fun `dispatchApproveRequest`(`authUrl`: kotlin.String, `secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String, `renews`: kotlin.Boolean, `dispatchOrigin`: kotlin.String)
+    @Throws(PubkyCoreException::class) fun `dispatchApproveRequest`(`authUrl`: kotlin.String, `secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String, `review`: kotlin.String)
         = 
     uniffiRustCallWithError(PubkyCoreException) { _status ->
     UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_approve_request(
-        FfiConverterString.lower(`authUrl`),FfiConverterString.lower(`secretKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),FfiConverterBoolean.lower(`renews`),FfiConverterString.lower(`dispatchOrigin`),_status)
+        FfiConverterString.lower(`authUrl`),FfiConverterString.lower(`secretKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),FfiConverterString.lower(`review`),_status)
 }
     
     

@@ -553,6 +553,10 @@ export interface DispatchGrantPath {
 
 /** What the user approves when an app asks to enroll in Pubky Dispatch through Pubky Auth. */
 export interface DispatchEnrollmentReview {
+  /** Which request this is the review of: approval takes only this one. */
+  request: string;
+  /** The identity it was reviewed for: approval takes it only for this one. */
+  identity: string;
   /** The App ID, z-base-32. */
   appId: string;
   /** The client ID the app names itself with in the auth request. */
@@ -623,8 +627,9 @@ export type DispatchRefusal =
   | 'first-account-present';
 
 /**
- * Why a Dispatch approval didn't finish though it is kept: `dispatchResume` finishes it later.
- * `clock`: the device clock disagrees with the Dispatch; `retry`: network, Dispatch or Homeserver.
+ * Why a Dispatch approval or revocation didn't finish though it is kept: `dispatchResume`
+ * finishes it later. `clock`: the device clock disagrees with the Dispatch; `retry`: network,
+ * Dispatch or Homeserver.
  */
 export type DispatchPending = 'retry' | 'clock';
 
@@ -698,15 +703,17 @@ export async function dispatchReviewRequest(
 /**
  * Approve a Dispatch enrollment request the user confirmed: enroll the identity if needed,
  * sign the approval, hand it to the app, then grant exactly the requested capabilities.
- * `review` is the review the user confirmed: approval refuses a renewal it didn't show, or a
- * Dispatch other than the one it showed.
+ * `review` is the review of `authUrl` the user confirmed, as `dispatchReviewRequest` gave it:
+ * approval refuses a review of another request or identity, a renewal it didn't show, or a
+ * Dispatch other than the one it showed. `storeKey` must not be empty here: generate it before
+ * the first approval.
  */
 export async function dispatchApproveRequest(
   authUrl: string,
   secretKey: string,
   storeDir: string,
   storeKey: string,
-  review: Pick<DispatchEnrollmentReview, 'renews' | 'dispatchOrigin'>
+  review: DispatchEnrollmentReview
 ): Promise<Result<void>> {
   return typedResult('dispatchApproveRequest', async () => {
     await Pubky.dispatchApproveRequest(
@@ -714,15 +721,14 @@ export async function dispatchApproveRequest(
       secretKey,
       storeDir,
       storeKey,
-      review.renews,
-      review.dispatchOrigin
+      JSON.stringify(review)
     );
   });
 }
 
 /**
- * Finish approvals a failure interrupted and run the Dispatch signer's periodic work. Returns
- * how many approvals it delivered. Call it at start and from time to time.
+ * Finish approvals and revocations a failure interrupted, and run the Dispatch signer's
+ * periodic work. Returns how many approvals it delivered. Call it at start and from time to time.
  */
 export async function dispatchResume(
   secretKey: string,
@@ -735,9 +741,11 @@ export async function dispatchResume(
 }
 
 /**
- * Whether an approval on this device enrolled the app `clientId` at the Dispatch of the identity
- * `publicKey`, so revoking its access should also revoke the enrollment. Needs no secret key;
- * an empty `storeKey` means this device has no signer store yet.
+ * Whether this device has Dispatch work for the app `clientId` of the identity `publicKey`: an
+ * enrollment an approval gave it, an approval kept but not signed yet, or a revocation kept for
+ * `dispatchResume`. When true, revoking its access should also call `dispatchRevokeApp`, which
+ * revokes or cancels that work. Needs no secret key; an empty `storeKey` means this device has
+ * no signer store yet.
  */
 export async function dispatchAppEnrolled(
   clientId: string,
@@ -755,6 +763,10 @@ export async function dispatchAppEnrolled(
 /**
  * Revoke at the identity's Dispatch the enrollments an approval on this device gave the app
  * `clientId`, once the user confirmed revoking its access. Resolves whether there was one.
+ * The decision is kept from the start: the app's App IDs are never approved again, even when
+ * this fails. A failure with `dispatchPending` keeps the revocation, and `dispatchResume`
+ * finishes it later without telling which app; go on revoking the app's Homeserver access
+ * then, since its enrollment is on its way out.
  */
 export async function dispatchRevokeApp(
   clientId: string,
