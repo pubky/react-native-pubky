@@ -95,6 +95,7 @@ import {
   listGrants,
   dispatchApproveRequest,
   dispatchAppEnrolled,
+  dispatchPending,
   dispatchRefusal,
   dispatchRevokeApp,
   dispatchResume,
@@ -610,4 +611,32 @@ it('bridges Dispatch app revocation and reads refusal codes', async () => {
       'pubkyring://signin_grant?x-pubky-dispatch-request=e30'
     )
   ).toBe(true);
+});
+
+it('matches Dispatch links the way the native parser reads them', () => {
+  const marker = 'x-pubky-dispatch-request=e30';
+  expect(isDispatchEnrollmentUrl(`PUBKYAUTH://signin_grant?${marker}`)).toBe(
+    true
+  );
+  expect(
+    isDispatchEnrollmentUrl(
+      'pubkyauth://signin_grant?x%2Dpubky%2Ddispatch%2Drequest=e30'
+    )
+  ).toBe(true);
+  expect(
+    isDispatchEnrollmentUrl(
+      `pubkyauth://signin_grant?x-success=${encodeURIComponent(
+        `https://a.example/?${marker}`
+      )}`
+    )
+  ).toBe(false);
+  expect(isDispatchEnrollmentUrl(`pubkyauth://signin_grant#${marker}`)).toBe(
+    false
+  );
+  expect(
+    dispatchPending({ message: 'dispatch-pending/clock: signer: refused' })
+  ).toBe('clock');
+  expect(dispatchPending({ message: 'dispatch-refused/request: signer' })).toBe(
+    undefined
+  );
 });

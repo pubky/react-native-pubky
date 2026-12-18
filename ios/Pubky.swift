@@ -270,6 +270,7 @@ class Pubky: RCTEventEmitter {
     func dispatchAppEnrolled(_ clientId: String, publicKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
             do {
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
                 resolve(NSNumber(value: try react_native_pubky.dispatchAppEnrolled(clientId: clientId, publicKey: publicKey, storeDir: storeDir, storeKey: storeKey)))
             } catch { PubkyBridge.reject(error, operation: "dispatchAppEnrolled", reject: reject) }
         }

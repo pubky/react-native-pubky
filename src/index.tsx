@@ -573,13 +573,26 @@ export interface DispatchEnrollmentReview {
   enrolled: boolean;
 }
 
-/** Whether a `pubkyauth://` URL asks to enroll an app in Pubky Dispatch. */
+/**
+ * Whether a Pubky Auth link carries an app's Pubky Dispatch enrollment request
+ * (`x-pubky-dispatch-request` among its query parameters). Matches the native parser: the
+ * scheme in any case, parameter names percent-decoded, nothing after `#`.
+ */
 export function isDispatchEnrollmentUrl(authUrl: string): boolean {
-  const [beforeFragment] = authUrl.split('#');
-  return (
-    /^pubky(auth|ring):/.test(authUrl) &&
-    /[?&]x-pubky-dispatch-request=/.test(beforeFragment ?? '')
-  );
+  if (!/^pubky(auth|ring):/i.test(authUrl)) return false;
+  const [beforeFragment = ''] = authUrl.split('#');
+  const query = beforeFragment.split('?').slice(1).join('?');
+  return query.split('&').some((pair) => {
+    const [name = ''] = pair.split('=');
+    try {
+      return (
+        decodeURIComponent(name.replace(/\+/g, ' ')) ===
+        'x-pubky-dispatch-request'
+      );
+    } catch {
+      return false;
+    }
+  });
 }
 
 /** Why the Dispatch signer refused a request, for a message in the user's language. */
@@ -588,7 +601,24 @@ export type DispatchRefusal =
   | 'other-pubky'
   | 'outside-paths'
   | 'signature'
-  | 'link';
+  | 'link'
+  | 'origin'
+  | 'request'
+  | 'first-enrollment-held';
+
+/**
+ * Why a Dispatch approval didn't finish though it is kept: `dispatchResume` finishes it later.
+ * `clock`: the device clock disagrees with the Dispatch; `retry`: network, Dispatch or Homeserver.
+ */
+export type DispatchPending = 'retry' | 'clock';
+
+/** The pending reason an error from a Dispatch call carries, if it is one. */
+export function dispatchPending(error: {
+  message: string;
+}): DispatchPending | undefined {
+  const code = /dispatch-pending\/([a-z-]+):/.exec(error.message)?.[1];
+  return code === 'retry' || code === 'clock' ? code : undefined;
+}
 
 /** The refusal an error from a Dispatch call carries, if it is one. */
 export function dispatchRefusal(error: {
@@ -601,6 +631,9 @@ export function dispatchRefusal(error: {
     'outside-paths',
     'signature',
     'link',
+    'origin',
+    'request',
+    'first-enrollment-held',
   ];
   return known.find((refusal) => refusal === code);
 }
@@ -609,7 +642,10 @@ export function dispatchRefusal(error: {
  * Check a Dispatch enrollment request carried by a Pubky Auth URL for the identity `publicKey`
  * and say what approving it grants. Signs and sends nothing, and needs no secret key.
  *
- * `storeDir` is an absolute directory for this device's Dispatch signer, kept out of backups.
+ * `storeDir` is an absolute directory for this device's Dispatch signer, which must stay out of
+ * backups: its records open only with `storeKey`, which stays on the device. On iOS this module
+ * excludes it; on Android pick a folder under `noBackupFilesDir`, or leave it out of the app's
+ * backup rules (or turn backups off).
  * `storeKey` is 64 hex characters, generated once and kept in device-only secure storage. An empty
  * `storeKey` means this device has no signer store yet: the identity isn't enrolled.
  */

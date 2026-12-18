@@ -1503,7 +1503,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pubkycore_checksum_func_dispatch_approve_request() != 7920.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pubkycore_checksum_func_dispatch_resume() != 13523.toShort()) {
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_resume() != 46676.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_dispatch_review_request() != 25917.toShort()) {
@@ -4602,7 +4602,8 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
         /**
          * Finish the approvals of this identity that were confirmed but not delivered, then run the
          * signer's periodic work (signer host guide 2.14, 3.1, 3.2). Returns how many approvals it
-         * delivered. Call it at each start and from time to time.
+         * delivered. Call it at each start and from time to time. An empty `store_key` means no store
+         * yet: nothing to do, and nothing is created.
          */
     @Throws(PubkyCoreException::class) fun `dispatchResume`(`secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.UInt {
             return FfiConverterUInt.lift(

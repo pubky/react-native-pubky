@@ -29,6 +29,7 @@ npm install @synonymdev/react-native-pubky
 - [x] [signOut](#signOut): Sign-out from a homeserver.
 - [x] [getAccount](#getAccount) reads account details, storage usage and quotas.
 - [x] [listGrants](#listGrants) / [revokeGrant](#revokeGrant): List and revoke direct, parent and child grants using a root-capability session.
+- [x] [Pubky Dispatch enrollment](#dispatch): Review, approve and revoke an app's Dispatch enrollment (Paykit) carried by a Pubky Auth link.
 - [x] [put](#put): Upload a small payload to a given path.
 - [x] [get](#get): Download a small payload from a given path relative to a pubky author.
 - [x] [list](#list): Returns a list of Pubky URLs of the files in the path of the `url` provided.
@@ -551,6 +552,53 @@ async function revokeAnotherGrant(managementSession) {
   console.log(revokeRes.value);
 }
 ```
+
+### <a name="dispatch"></a>Pubky Dispatch enrollment
+
+An app such as Bitkit can ask to enroll in Pubky Dispatch (for Paykit) through a shared-secret
+`signin_grant` link that carries `x-pubky-dispatch-request`, `x-pubky-dispatch-claim` and,
+for an identity's first enrollment, `x-pubky-dispatch-origin`. The signer app reviews and
+approves it with these calls; approving posts the signed approval for the app, then grants
+exactly the reviewed capabilities.
+
+```js
+import {
+  isDispatchEnrollmentUrl,
+  dispatchReviewRequest,
+  dispatchApproveRequest,
+  dispatchResume,
+  dispatchAppEnrolled,
+  dispatchRevokeApp,
+  dispatchRefusal,
+  dispatchPending,
+} from '@synonymdev/react-native-pubky';
+
+if (isDispatchEnrollmentUrl(authUrl)) {
+  // Before unlocking the identity key: what approving grants. An empty storeKey reviews
+  // with no store yet.
+  const review = await dispatchReviewRequest(authUrl, publicKey, storeDir, storeKey);
+  // After the user confirms: one native call that can't be stopped; only its result settles it.
+  const approved = await dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey);
+  if (approved.isErr()) {
+    dispatchRefusal(approved.error); // refused for good, e.g. 'no-dispatch'
+    dispatchPending(approved.error); // kept: dispatchResume finishes it, e.g. 'clock'
+  }
+}
+
+// At each start, with the key unlocked: finish kept approvals and the signer's periodic work.
+await dispatchResume(secretKey, storeDir, storeKey);
+
+// When the user revokes an app's access: revoke its Dispatch enrollment too. Its App ID is
+// never approved again, so the app enrolls again with new keys.
+if ((await dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey)).value) {
+  await dispatchRevokeApp(clientId, secretKey, storeDir, storeKey);
+}
+```
+
+- `storeDir`: an absolute folder kept out of backups. The iOS module excludes it; on Android
+  use a folder under `noBackupFilesDir` or leave it out of the backup rules.
+- `storeKey`: 64 hex characters, generated once (for example with `generateSecretKey`) and
+  kept in device-only secure storage, apart from the identity key.
 
 ### <a name="createRecoveryFile"></a>createRecoveryFile
 
