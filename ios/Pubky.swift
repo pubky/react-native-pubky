@@ -238,7 +238,8 @@ class Pubky: RCTEventEmitter {
     func dispatchReviewRequest(_ authUrl: String, publicKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
             do {
-                try PubkyBridge.excludeFromBackup(storeDir)
+                // An empty key means no store yet: review creates none.
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
                 resolve(try react_native_pubky.dispatchReviewRequest(authUrl: authUrl, publicKey: publicKey, storeDir: storeDir, storeKey: storeKey))
             } catch { PubkyBridge.reject(error, operation: "dispatchReviewRequest", reject: reject) }
         }
@@ -262,6 +263,25 @@ class Pubky: RCTEventEmitter {
                 try PubkyBridge.excludeFromBackup(storeDir)
                 resolve(NSNumber(value: try react_native_pubky.dispatchResume(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey)))
             } catch { PubkyBridge.reject(error, operation: "dispatchResume", reject: reject) }
+        }
+    }
+
+    @objc(dispatchAppEnrolled:publicKey:storeDir:storeKey:withResolver:withRejecter:)
+    func dispatchAppEnrolled(_ clientId: String, publicKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                resolve(NSNumber(value: try react_native_pubky.dispatchAppEnrolled(clientId: clientId, publicKey: publicKey, storeDir: storeDir, storeKey: storeKey)))
+            } catch { PubkyBridge.reject(error, operation: "dispatchAppEnrolled", reject: reject) }
+        }
+    }
+
+    @objc(dispatchRevokeApp:secretKey:storeDir:storeKey:withResolver:withRejecter:)
+    func dispatchRevokeApp(_ clientId: String, secretKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                try PubkyBridge.excludeFromBackup(storeDir)
+                resolve(NSNumber(value: try react_native_pubky.dispatchRevokeApp(clientId: clientId, secretKey: secretKey, storeDir: storeDir, storeKey: storeKey)))
+            } catch { PubkyBridge.reject(error, operation: "dispatchRevokeApp", reject: reject) }
         }
     }
 

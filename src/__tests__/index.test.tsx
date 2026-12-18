@@ -48,6 +48,8 @@ jest.mock('react-native', () => {
     dispatchReviewRequest: jest.fn(),
     dispatchApproveRequest: jest.fn(),
     dispatchResume: jest.fn(),
+    dispatchAppEnrolled: jest.fn(),
+    dispatchRevokeApp: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
     startStorageEventStream: jest.fn(async () => undefined),
     stopStorageEventStream: jest.fn(async () => true),
@@ -92,6 +94,9 @@ import {
   getAccount,
   listGrants,
   dispatchApproveRequest,
+  dispatchAppEnrolled,
+  dispatchRefusal,
+  dispatchRevokeApp,
   dispatchResume,
   dispatchReviewRequest,
   isDispatchEnrollmentUrl,
@@ -124,6 +129,8 @@ const native = NativeModules.Pubky as {
   dispatchReviewRequest: jest.Mock;
   dispatchApproveRequest: jest.Mock;
   dispatchResume: jest.Mock;
+  dispatchAppEnrolled: jest.Mock;
+  dispatchRevokeApp: jest.Mock;
   removeEventListener: jest.Mock;
   startStorageEventStream: jest.Mock;
   stopStorageEventStream: jest.Mock;
@@ -566,4 +573,41 @@ it('keeps the error kind of a failed event stream', async () => {
     kind: 'oversized',
     limit: '65536',
   });
+});
+
+it('bridges Dispatch app revocation and reads refusal codes', async () => {
+  native.dispatchAppEnrolled.mockResolvedValueOnce(true);
+  native.dispatchRevokeApp.mockResolvedValueOnce(true);
+
+  const enrolled = await dispatchAppEnrolled('bitkit', 'pk', '/store', '');
+  const revoked = await dispatchRevokeApp('bitkit', 'secret', '/store', 'key');
+
+  expect(native.dispatchAppEnrolled).toHaveBeenCalledWith(
+    'bitkit',
+    'pk',
+    '/store',
+    ''
+  );
+  expect(enrolled.isOk() && enrolled.value).toBe(true);
+  expect(native.dispatchRevokeApp).toHaveBeenCalledWith(
+    'bitkit',
+    'secret',
+    '/store',
+    'key'
+  );
+  expect(revoked.isOk() && revoked.value).toBe(true);
+  expect(
+    dispatchRefusal({
+      message: 'dispatch-refused/no-dispatch: the request names no Dispatch',
+    })
+  ).toBe('no-dispatch');
+  expect(dispatchRefusal({ message: 'dispatch-refused/new-thing: x' })).toBe(
+    undefined
+  );
+  expect(dispatchRefusal({ message: 'network down' })).toBe(undefined);
+  expect(
+    isDispatchEnrollmentUrl(
+      'pubkyring://signin_grant?x-pubky-dispatch-request=e30'
+    )
+  ).toBe(true);
 });

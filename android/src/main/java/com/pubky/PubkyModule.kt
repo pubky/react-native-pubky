@@ -445,6 +445,18 @@ class PubkyModule(reactContext: ReactApplicationContext) :
         }
 
     @ReactMethod
+    fun dispatchAppEnrolled(clientId: String, publicKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchAppEnrolled", promise) {
+            uniffi.pubkycore.dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey)
+        }
+
+    @ReactMethod
+    fun dispatchRevokeApp(clientId: String, secretKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchRevokeApp", promise) {
+            uniffi.pubkycore.dispatchRevokeApp(clientId, secretKey, storeDir, storeKey)
+        }
+
+    @ReactMethod
     fun revokeGrant(sessionSecret: String, grantId: String, promise: Promise) {
         CoroutineScope(Dispatchers.IO).launch {
             try {

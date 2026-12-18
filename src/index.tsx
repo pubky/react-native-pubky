@@ -577,9 +577,32 @@ export interface DispatchEnrollmentReview {
 export function isDispatchEnrollmentUrl(authUrl: string): boolean {
   const [beforeFragment] = authUrl.split('#');
   return (
-    authUrl.startsWith('pubkyauth:') &&
+    /^pubky(auth|ring):/.test(authUrl) &&
     /[?&]x-pubky-dispatch-request=/.test(beforeFragment ?? '')
   );
+}
+
+/** Why the Dispatch signer refused a request, for a message in the user's language. */
+export type DispatchRefusal =
+  | 'no-dispatch'
+  | 'other-pubky'
+  | 'outside-paths'
+  | 'signature'
+  | 'link';
+
+/** The refusal an error from a Dispatch call carries, if it is one. */
+export function dispatchRefusal(error: {
+  message: string;
+}): DispatchRefusal | undefined {
+  const code = /dispatch-refused\/([a-z-]+):/.exec(error.message)?.[1];
+  const known: DispatchRefusal[] = [
+    'no-dispatch',
+    'other-pubky',
+    'outside-paths',
+    'signature',
+    'link',
+  ];
+  return known.find((refusal) => refusal === code);
 }
 
 /**
@@ -587,7 +610,8 @@ export function isDispatchEnrollmentUrl(authUrl: string): boolean {
  * and say what approving it grants. Signs and sends nothing, and needs no secret key.
  *
  * `storeDir` is an absolute directory for this device's Dispatch signer, kept out of backups.
- * `storeKey` is 64 hex characters, generated once and kept in device-only secure storage.
+ * `storeKey` is 64 hex characters, generated once and kept in device-only secure storage. An empty
+ * `storeKey` means this device has no signer store yet: the identity isn't enrolled.
  */
 export async function dispatchReviewRequest(
   authUrl: string,
@@ -628,6 +652,41 @@ export async function dispatchResume(
 ): Promise<Result<number>> {
   return typedResult('dispatchResume', async () =>
     Number(await Pubky.dispatchResume(secretKey, storeDir, storeKey))
+  );
+}
+
+/**
+ * Whether an approval on this device enrolled the app `clientId` at the Dispatch of the identity
+ * `publicKey`, so revoking its access should also revoke the enrollment. Needs no secret key;
+ * an empty `storeKey` means this device has no signer store yet.
+ */
+export async function dispatchAppEnrolled(
+  clientId: string,
+  publicKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<boolean>> {
+  return typedResult('dispatchAppEnrolled', async () =>
+    Boolean(
+      await Pubky.dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey)
+    )
+  );
+}
+
+/**
+ * Revoke at the identity's Dispatch the enrollments an approval on this device gave the app
+ * `clientId`, once the user confirmed revoking its access. Resolves whether there was one.
+ */
+export async function dispatchRevokeApp(
+  clientId: string,
+  secretKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<boolean>> {
+  return typedResult('dispatchRevokeApp', async () =>
+    Boolean(
+      await Pubky.dispatchRevokeApp(clientId, secretKey, storeDir, storeKey)
+    )
   );
 }
 

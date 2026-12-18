@@ -439,6 +439,11 @@ RustBuffer uniffi_pubkycore_fn_func_delete_with_session(RustBuffer url, RustBuff
 RustBuffer uniffi_pubkycore_fn_func_derive_grant_encryption_key(RustBuffer session_secret, RustBuffer path, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_APP_ENROLLED
+#define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_APP_ENROLLED
+int8_t uniffi_pubkycore_fn_func_dispatch_app_enrolled(RustBuffer client_id, RustBuffer public_key, RustBuffer store_dir, RustBuffer store_key, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_APPROVE_REQUEST
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_APPROVE_REQUEST
 void uniffi_pubkycore_fn_func_dispatch_approve_request(RustBuffer auth_url, RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustCallStatus *_Nonnull out_status
@@ -452,6 +457,11 @@ uint32_t uniffi_pubkycore_fn_func_dispatch_resume(RustBuffer secret_key, RustBuf
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_REVIEW_REQUEST
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_REVIEW_REQUEST
 RustBuffer uniffi_pubkycore_fn_func_dispatch_review_request(RustBuffer auth_url, RustBuffer public_key, RustBuffer store_dir, RustBuffer store_key, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_REVOKE_APP
+#define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_REVOKE_APP
+int8_t uniffi_pubkycore_fn_func_dispatch_revoke_app(RustBuffer client_id, RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_GENERATE_MNEMONIC_PHRASE
@@ -1099,6 +1109,12 @@ uint16_t uniffi_pubkycore_checksum_func_derive_grant_encryption_key(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_APP_ENROLLED
+#define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_APP_ENROLLED
+uint16_t uniffi_pubkycore_checksum_func_dispatch_app_enrolled(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_APPROVE_REQUEST
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_APPROVE_REQUEST
 uint16_t uniffi_pubkycore_checksum_func_dispatch_approve_request(void
@@ -1114,6 +1130,12 @@ uint16_t uniffi_pubkycore_checksum_func_dispatch_resume(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_REVIEW_REQUEST
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_REVIEW_REQUEST
 uint16_t uniffi_pubkycore_checksum_func_dispatch_review_request(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_REVOKE_APP
+#define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_REVOKE_APP
+uint16_t uniffi_pubkycore_checksum_func_dispatch_revoke_app(void
     
 );
 #endif
