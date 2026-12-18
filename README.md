@@ -577,6 +577,10 @@ if (isDispatchEnrollmentUrl(authUrl)) {
   // Before unlocking the identity key: what approving grants. An empty storeKey reviews
   // with no store yet.
   const review = await dispatchReviewRequest(authUrl, publicKey, storeDir, storeKey);
+  if (review.isErr()) throw review.error; // show why, approve nothing
+  // Show review.value (permissions, keyed scopes, grant paths, Dispatch, and whether it
+  // renews the app's access) and wait for the user.
+  if (!(await userConfirms(review.value))) return;
   // After the user confirms: one native call that can't be stopped; only its result settles it.
   const approved = await dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey);
   if (approved.isErr()) {
@@ -602,6 +606,9 @@ if (enrolled.value) {
   use a folder under `noBackupFilesDir` or leave it out of the backup rules.
 - `storeKey`: 64 hex characters, generated once (for example with `generateSecretKey`) and
   kept in device-only secure storage, apart from the identity key.
+- A device whose store is new while the identity already has a Dispatch account (a reinstall,
+  a new phone, a second device) can't approve or revoke enrollments yet: approval is refused
+  with `first-account-present`.
 
 ### <a name="createRecoveryFile"></a>createRecoveryFile
 

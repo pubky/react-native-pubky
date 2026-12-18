@@ -571,6 +571,11 @@ export interface DispatchEnrollmentReview {
   dispatchOrigin: string;
   /** When false, approving first enrolls the identity at `dispatchOrigin`. */
   enrolled: boolean;
+  /**
+   * Whether approving renews this App ID, which an approval on this device enrolled before.
+   * Approval refuses a renewal the review didn't show.
+   */
+  renews: boolean;
 }
 
 /**
@@ -579,8 +584,14 @@ export interface DispatchEnrollmentReview {
  * scheme in any case, parameter names percent-decoded, nothing after `#`.
  */
 export function isDispatchEnrollmentUrl(authUrl: string): boolean {
-  if (!/^pubky(auth|ring):/i.test(authUrl)) return false;
-  const [beforeFragment = ''] = authUrl.split('#');
+  // The URL parser drops leading and trailing spaces and control characters, and tabs and
+  // line breaks anywhere, too.
+  const url = authUrl
+    // eslint-disable-next-line no-control-regex
+    .replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '')
+    .replace(/[\t\n\r]/g, '');
+  if (!/^pubky(auth|ring):/i.test(url)) return false;
+  const [beforeFragment = ''] = url.split('#');
   const query = beforeFragment.split('?').slice(1).join('?');
   return query.split('&').some((pair) => {
     const [name = ''] = pair.split('=');
@@ -604,7 +615,12 @@ export type DispatchRefusal =
   | 'link'
   | 'origin'
   | 'request'
-  | 'first-enrollment-held';
+  | 'first-enrollment-held'
+  /**
+   * The identity already has a Dispatch account this device's signer doesn't hold (a reinstall,
+   * a new phone or a second device). This device can't approve or revoke for it yet.
+   */
+  | 'first-account-present';
 
 /**
  * Why a Dispatch approval didn't finish though it is kept: `dispatchResume` finishes it later.
@@ -649,6 +665,7 @@ export function dispatchRefusal(error: {
     'origin',
     'request',
     'first-enrollment-held',
+    'first-account-present',
   ];
   return known.find((refusal) => refusal === code);
 }

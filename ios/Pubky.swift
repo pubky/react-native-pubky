@@ -280,7 +280,7 @@ class Pubky: RCTEventEmitter {
     func dispatchRevokeApp(_ clientId: String, secretKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
             do {
-                try PubkyBridge.excludeFromBackup(storeDir)
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
                 resolve(NSNumber(value: try react_native_pubky.dispatchRevokeApp(clientId: clientId, secretKey: secretKey, storeDir: storeDir, storeKey: storeKey)))
             } catch { PubkyBridge.reject(error, operation: "dispatchRevokeApp", reject: reject) }
         }

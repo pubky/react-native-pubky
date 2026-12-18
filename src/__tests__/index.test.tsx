@@ -233,6 +233,7 @@ it('bridges Dispatch enrollment review and resume', async () => {
     capabilities: '/pub/x/:rw',
     dispatchOrigin: 'https://dispatch.example',
     enrolled: false,
+    renews: false,
   };
   native.dispatchReviewRequest.mockResolvedValueOnce(JSON.stringify(review));
   native.dispatchResume.mockResolvedValueOnce(2);
@@ -602,6 +603,11 @@ it('bridges Dispatch app revocation and reads refusal codes', async () => {
       message: 'dispatch-refused/no-dispatch: the request names no Dispatch',
     })
   ).toBe('no-dispatch');
+  expect(
+    dispatchRefusal({
+      message: 'Validation: dispatch-refused/first-account-present: signer',
+    })
+  ).toBe('first-account-present');
   expect(dispatchRefusal({ message: 'dispatch-refused/new-thing: x' })).toBe(
     undefined
   );
@@ -618,6 +624,16 @@ it('matches Dispatch links the way the native parser reads them', () => {
   expect(isDispatchEnrollmentUrl(`PUBKYAUTH://signin_grant?${marker}`)).toBe(
     true
   );
+  // A line break inside, as a wrapped paste may carry.
+  expect(
+    isDispatchEnrollmentUrl(
+      `pubky\nauth://signin_grant?x-pubky-dispatch-\r\nrequest=e30`
+    )
+  ).toBe(true);
+  // Leading spaces and a trailing newline, as a pasted or scanned link may carry.
+  expect(
+    isDispatchEnrollmentUrl(`  \tpubkyauth://signin_grant?${marker}\n`)
+  ).toBe(true);
   expect(
     isDispatchEnrollmentUrl(
       'pubkyauth://signin_grant?x%2Dpubky%2Ddispatch%2Drequest=e30'
