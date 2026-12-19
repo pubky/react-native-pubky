@@ -276,8 +276,8 @@ it('bridges Dispatch enrollment review and resume', async () => {
   native.dispatchApproveRequest.mockResolvedValueOnce(null);
   await dispatchApproveRequest(url, 'secret', '/store', 'key', renewal);
   expect(
-    JSON.parse(native.dispatchApproveRequest.mock.calls.at(-1)[4]).renews
-  ).toBe(true);
+    JSON.parse(native.dispatchApproveRequest.mock.calls.at(-1)[4])
+  ).toMatchObject({ renews: true, renewsCertificate: 'ab' });
   expect(approved.isOk()).toBe(true);
   const resumed = await dispatchResume('secret', '/store', 'key');
   expect(native.dispatchResume).toHaveBeenCalledWith('secret', '/store', 'key');

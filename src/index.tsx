@@ -709,9 +709,9 @@ export async function dispatchReviewRequest(
  * Approve a Dispatch enrollment request the user confirmed: enroll the identity if needed,
  * sign the approval, hand it to the app, then grant exactly the requested capabilities.
  * `review` is the review of `authUrl` the user confirmed, as `dispatchReviewRequest` gave it:
- * approval refuses a review of another request or identity, a renewal it didn't show, or a
- * Dispatch other than the one it showed. `storeKey` must not be empty here: generate it before
- * the first approval.
+ * approval refuses a review of another request or identity, a renewal of a certificate other
+ * than the one it showed, or a Dispatch other than the one it showed. `storeKey` must not be
+ * empty here: generate it before the first approval.
  */
 export async function dispatchApproveRequest(
   authUrl: string,
