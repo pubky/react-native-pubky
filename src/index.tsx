@@ -553,7 +553,7 @@ export interface DispatchGrantPath {
 
 /** What the user approves when an app asks to enroll in Pubky Dispatch through Pubky Auth. */
 export interface DispatchEnrollmentReview {
-  /** Which request this is the review of: approval takes only this one. */
+  /** Which link this is the review of, its relay and secret included: approval takes only this one. */
   request: string;
   /** The identity it was reviewed for: approval takes it only for this one. */
   identity: string;
