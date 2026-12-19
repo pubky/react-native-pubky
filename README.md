@@ -593,8 +593,8 @@ if (isDispatchEnrollmentUrl(authUrl)) {
 
 // At each start, with the key unlocked: finish kept approvals and revocations, and the
 // signer's periodic work. Then, for each app the user revoked, revoke its grants the Homeserver
-// grant list shows issued no later than a minute after the revocation: a grant from an approval
-// still sending at the revocation appears only once the app uses it.
+// grant list shows issued at or before the revocation: a grant from an approval still sending
+// at the revocation appears only once the app uses it.
 await dispatchResume(secretKey, storeDir, storeKey);
 
 // When the user revokes an app's access: revoke its Dispatch enrollment too, then its
@@ -620,11 +620,11 @@ if (enrolled.isOk() && enrolled.value) {
   kept in device-only secure storage, apart from the identity key.
 - An approval still sending when the user revokes the app can still hand it a Homeserver
   grant: the grant shows in the grant list once the app uses it, which can be any time later.
-  Note each revoked app with the time of its revocation, and after each `dispatchResume` revoke
-  that app's grants whose `issued_at` is no later than a minute after it. The late grant was
-  issued on this device before the revocation finished; a grant approved later, here or on
-  another device, is newer and stays. Its App ID is revoked
-  at the Dispatch all the same.
+  Note each revoked app with the time of its revocation in Unix seconds, as `issued_at` is, and
+  after each `dispatchResume` revoke that app's grants issued at or before it. The late grant
+  was issued on this device before the revocation was recorded; one approved after, here or on
+  another device whose clock agrees, stays. The revoked approval's App ID is revoked at the
+  Dispatch all the same.
 - A device whose store is new while the identity already has a Dispatch account (a reinstall,
   a new phone, a second device) can't approve or revoke enrollments yet: approval is refused
   with `first-account-present`.
