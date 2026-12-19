@@ -45,6 +45,11 @@ jest.mock('react-native', () => {
     parseAuthUrl: jest.fn(),
     getAccount: jest.fn(),
     listGrants: jest.fn(),
+    dispatchReviewRequest: jest.fn(),
+    dispatchApproveRequest: jest.fn(),
+    dispatchResume: jest.fn(),
+    dispatchAppEnrolled: jest.fn(),
+    dispatchRevokeApp: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
     startStorageEventStream: jest.fn(async () => undefined),
     stopStorageEventStream: jest.fn(async () => true),
@@ -88,6 +93,14 @@ import {
   grantSignedApproval,
   getAccount,
   listGrants,
+  dispatchApproveRequest,
+  dispatchAppEnrolled,
+  dispatchPending,
+  dispatchRefusal,
+  dispatchRevokeApp,
+  dispatchResume,
+  dispatchReviewRequest,
+  isDispatchEnrollmentUrl,
   parseAuthUrl,
   publicList,
   publicStats,
@@ -114,6 +127,11 @@ const native = NativeModules.Pubky as {
   parseAuthUrl: jest.Mock;
   getAccount: jest.Mock;
   listGrants: jest.Mock;
+  dispatchReviewRequest: jest.Mock;
+  dispatchApproveRequest: jest.Mock;
+  dispatchResume: jest.Mock;
+  dispatchAppEnrolled: jest.Mock;
+  dispatchRevokeApp: jest.Mock;
   removeEventListener: jest.Mock;
   startStorageEventStream: jest.Mock;
   stopStorageEventStream: jest.Mock;
@@ -200,6 +218,70 @@ it('reads account usage and keeps effective limits separate from overrides', asy
   const result = await getAccount('grant-secret');
   expect(native.getAccount).toHaveBeenCalledWith('grant-secret');
   expect(result.isOk() && result.value).toStrictEqual(account);
+});
+
+it('bridges Dispatch enrollment review and resume', async () => {
+  const url =
+    'pubkyauth://signin_grant?caps=/pub/x/:rw&x-pubky-dispatch-claim=pubky-dispatch.v1.approval&x-pubky-dispatch-request=e30';
+  const review = {
+    request: 'ab',
+    identity: 'pubky',
+    appId: 'app',
+    clientId: 'to.bitkit',
+    scopes: ['paykit_pay'],
+    permissions: ['pay'],
+    keyedScopes: [],
+    grantPaths: [{ path: '/pub/paykit/', purpose: 'payments' }],
+    capabilities: '/pub/x/:rw',
+    dispatchOrigin: 'https://dispatch.example',
+    enrolled: false,
+    renews: false,
+    renewsCertificate: null,
+  };
+  native.dispatchReviewRequest.mockResolvedValueOnce(JSON.stringify(review));
+  native.dispatchResume.mockResolvedValueOnce(2);
+
+  expect(isDispatchEnrollmentUrl(url)).toBe(true);
+  expect(
+    isDispatchEnrollmentUrl('pubkyauth://signin_grant?caps=/pub/x/:rw')
+  ).toBe(false);
+  const reviewed = await dispatchReviewRequest(url, 'pubky', '/store', 'key');
+  expect(native.dispatchReviewRequest).toHaveBeenCalledWith(
+    url,
+    'pubky',
+    '/store',
+    'key'
+  );
+  expect(reviewed.isOk() && reviewed.value).toStrictEqual(review);
+  expect(isDispatchEnrollmentUrl(`https://x.example/${url.slice(12)}`)).toBe(
+    false
+  );
+  native.dispatchApproveRequest.mockResolvedValueOnce(null);
+  const approved = await dispatchApproveRequest(
+    url,
+    'secret',
+    '/store',
+    'key',
+    review
+  );
+  // The whole review the user confirmed, a renewal included, goes to native.
+  expect(native.dispatchApproveRequest).toHaveBeenCalledWith(
+    url,
+    'secret',
+    '/store',
+    'key',
+    JSON.stringify(review)
+  );
+  const renewal = { ...review, renews: true, renewsCertificate: 'ab' };
+  native.dispatchApproveRequest.mockResolvedValueOnce(null);
+  await dispatchApproveRequest(url, 'secret', '/store', 'key', renewal);
+  expect(
+    JSON.parse(native.dispatchApproveRequest.mock.calls.at(-1)[4])
+  ).toMatchObject({ renews: true, renewsCertificate: 'ab' });
+  expect(approved.isOk()).toBe(true);
+  const resumed = await dispatchResume('secret', '/store', 'key');
+  expect(native.dispatchResume).toHaveBeenCalledWith('secret', '/store', 'key');
+  expect(resumed.isOk() && resumed.value).toBe(2);
 });
 
 it('preserves the cause of a transport failure', async () => {
@@ -510,4 +592,98 @@ it('keeps the error kind of a failed event stream', async () => {
     kind: 'oversized',
     limit: '65536',
   });
+});
+
+it('bridges Dispatch app revocation and reads refusal codes', async () => {
+  native.dispatchAppEnrolled.mockResolvedValueOnce(true);
+  native.dispatchRevokeApp.mockResolvedValueOnce(true);
+
+  const enrolled = await dispatchAppEnrolled('bitkit', 'pk', '/store', '');
+  const revoked = await dispatchRevokeApp('bitkit', 'secret', '/store', 'key');
+
+  expect(native.dispatchAppEnrolled).toHaveBeenCalledWith(
+    'bitkit',
+    'pk',
+    '/store',
+    ''
+  );
+  expect(enrolled.isOk() && enrolled.value).toBe(true);
+  expect(native.dispatchRevokeApp).toHaveBeenCalledWith(
+    'bitkit',
+    'secret',
+    '/store',
+    'key'
+  );
+  expect(revoked.isOk() && revoked.value).toBe(true);
+  expect(
+    dispatchRefusal({
+      message: 'dispatch-refused/no-dispatch: the request names no Dispatch',
+    })
+  ).toBe('no-dispatch');
+  expect(
+    dispatchRefusal({
+      message: 'dispatch-refused/first-account-present: signer',
+    })
+  ).toBe('first-account-present');
+  expect(dispatchRefusal({ message: 'dispatch-refused/new-thing: x' })).toBe(
+    undefined
+  );
+  expect(dispatchRefusal({ message: 'network down' })).toBe(undefined);
+  // A code quoted inside another error (here a store path) is no status.
+  expect(
+    dispatchPending({
+      message: 'cannot exclude /x/dispatch-pending/retry: store from backup',
+    })
+  ).toBe(undefined);
+  expect(
+    isDispatchEnrollmentUrl(
+      'pubkyring://signin_grant?x-pubky-dispatch-request=e30'
+    )
+  ).toBe(true);
+});
+
+it('matches Dispatch links the way the native parser reads them', () => {
+  const marker = 'x-pubky-dispatch-request=e30';
+  expect(isDispatchEnrollmentUrl(`PUBKYAUTH://signin_grant?${marker}`)).toBe(
+    true
+  );
+  // A line break inside, as a wrapped paste may carry.
+  expect(
+    isDispatchEnrollmentUrl(
+      `pubky\nauth://signin_grant?x-pubky-dispatch-\r\nrequest=e30`
+    )
+  ).toBe(true);
+  // Leading spaces and a trailing newline, as a pasted or scanned link may carry.
+  expect(
+    isDispatchEnrollmentUrl(`  \tpubkyauth://signin_grant?${marker}\n`)
+  ).toBe(true);
+  expect(
+    isDispatchEnrollmentUrl(
+      'pubkyauth://signin_grant?x%2Dpubky%2Ddispatch%2Drequest=e30'
+    )
+  ).toBe(true);
+  expect(
+    isDispatchEnrollmentUrl(
+      `pubkyauth://signin_grant?x-success=${encodeURIComponent(
+        `https://a.example/?${marker}`
+      )}`
+    )
+  ).toBe(false);
+  expect(isDispatchEnrollmentUrl(`pubkyauth://signin_grant#${marker}`)).toBe(
+    false
+  );
+  expect(
+    dispatchPending({ message: 'dispatch-pending/clock: signer: refused' })
+  ).toBe('clock');
+  expect(dispatchPending({ message: 'dispatch-refused/request: signer' })).toBe(
+    undefined
+  );
+  const quoted = {
+    message:
+      'dispatch-pending/retry: signer: server said dispatch-refused/link: no',
+  };
+  expect([dispatchPending(quoted), dispatchRefusal(quoted)]).toEqual([
+    'retry',
+    undefined,
+  ]);
 });

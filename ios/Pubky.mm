@@ -94,6 +94,41 @@ RCT_EXTERN_METHOD(listGrants:(NSString *)sessionSecret
                   withResolver:(RCTPromiseResolveBlock)resolve
                   withRejecter:(RCTPromiseRejectBlock)reject)
 
+RCT_EXTERN_METHOD(dispatchReviewRequest:(NSString *)authUrl
+                  publicKey:(NSString *)publicKey
+                  storeDir:(NSString *)storeDir
+                  storeKey:(NSString *)storeKey
+                  withResolver:(RCTPromiseResolveBlock)resolve
+                  withRejecter:(RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(dispatchApproveRequest:(NSString *)authUrl
+                  secretKey:(NSString *)secretKey
+                  storeDir:(NSString *)storeDir
+                  storeKey:(NSString *)storeKey
+                  review:(NSString *)review
+                  withResolver:(RCTPromiseResolveBlock)resolve
+                  withRejecter:(RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(dispatchResume:(NSString *)secretKey
+                  storeDir:(NSString *)storeDir
+                  storeKey:(NSString *)storeKey
+                  withResolver:(RCTPromiseResolveBlock)resolve
+                  withRejecter:(RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(dispatchAppEnrolled:(NSString *)clientId
+                  publicKey:(NSString *)publicKey
+                  storeDir:(NSString *)storeDir
+                  storeKey:(NSString *)storeKey
+                  withResolver:(RCTPromiseResolveBlock)resolve
+                  withRejecter:(RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(dispatchRevokeApp:(NSString *)clientId
+                  secretKey:(NSString *)secretKey
+                  storeDir:(NSString *)storeDir
+                  storeKey:(NSString *)storeKey
+                  withResolver:(RCTPromiseResolveBlock)resolve
+                  withRejecter:(RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(revokeGrant:(NSString *)sessionSecret
                   grantId:(NSString *)grantId
                   withResolver:(RCTPromiseResolveBlock)resolve

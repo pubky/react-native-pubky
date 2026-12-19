@@ -29,6 +29,7 @@ npm install @synonymdev/react-native-pubky
 - [x] [signOut](#signOut): Sign-out from a homeserver.
 - [x] [getAccount](#getAccount) reads account details, storage usage and quotas.
 - [x] [listGrants](#listGrants) / [revokeGrant](#revokeGrant): List and revoke direct, parent and child grants using a root-capability session.
+- [x] [Pubky Dispatch enrollment](#dispatch): Review, approve and revoke an app's Dispatch enrollment (Paykit) carried by a Pubky Auth link.
 - [x] [put](#put): Upload a small payload to a given path.
 - [x] [get](#get): Download a small payload from a given path relative to a pubky author.
 - [x] [list](#list): Returns a list of Pubky URLs of the files in the path of the `url` provided.
@@ -551,6 +552,86 @@ async function revokeAnotherGrant(managementSession) {
   console.log(revokeRes.value);
 }
 ```
+
+### <a name="dispatch"></a>Pubky Dispatch enrollment
+
+An app such as Bitkit can ask to enroll in Pubky Dispatch (for Paykit) through a shared-secret
+`signin_grant` link that carries `x-pubky-dispatch-request`, `x-pubky-dispatch-claim` and,
+for an identity's first enrollment, `x-pubky-dispatch-origin`. The signer app reviews and
+approves it with these calls; approving posts the signed approval for the app, then grants
+exactly the reviewed capabilities.
+
+```js
+import {
+  isDispatchEnrollmentUrl,
+  dispatchReviewRequest,
+  dispatchApproveRequest,
+  dispatchResume,
+  dispatchAppEnrolled,
+  dispatchRevokeApp,
+  dispatchRefusal,
+  dispatchPending,
+} from '@synonymdev/react-native-pubky';
+
+if (isDispatchEnrollmentUrl(authUrl)) {
+  // Before unlocking the identity key: what approving grants. An empty storeKey reviews
+  // with no store yet.
+  const review = await dispatchReviewRequest(authUrl, publicKey, storeDir, storeKey);
+  if (review.isErr()) throw review.error; // show why, approve nothing
+  // Show review.value (permissions, keyed scopes, grant paths, the Homeserver capabilities,
+  // Dispatch, and whether it renews the app's access) and wait for the user.
+  if (!(await userConfirms(review.value))) return;
+  // The first approval needs a store key: generate it once and keep it in device-only storage.
+  if (!storeKey) storeKey = await createAndSaveStoreKey(); // e.g. with generateSecretKey
+  // After the user confirms: one native call that can't be stopped; only its result settles it.
+  const approved = await dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey, review.value);
+  if (approved.isErr()) {
+    dispatchRefusal(approved.error); // refused for good, e.g. 'no-dispatch'
+    dispatchPending(approved.error); // kept: dispatchResume finishes it, e.g. 'clock'
+  }
+}
+
+// At each start, with the key unlocked: finish kept approvals and revocations, and the
+// signer's periodic work. Then, for each app the user revoked, revoke its grants the Homeserver
+// grant list shows issued at or before the revocation: a grant from an approval still sending
+// at the revocation appears only once the app uses it.
+await dispatchResume(secretKey, storeDir, storeKey);
+
+// When the user revokes an app's access: revoke its Dispatch enrollment too, then its
+// Homeserver access. Its App ID is never approved again, so the app enrolls again with new keys.
+// `true` also means an approval kept but not signed yet, or a revocation still kept: revoking
+// cancels or finishes it.
+const enrolled = await dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey);
+// Can't tell (the store is busy, or this key no longer opens it): don't hold back the
+// Homeserver revocation. Tell the user any Paykit access the app has stays.
+if (enrolled.isOk() && enrolled.value) {
+  const revoked = await dispatchRevokeApp(clientId, secretKey, storeDir, storeKey);
+  // Refused, or failed on something else: keep the app's access, and let the user try again.
+  // Pending: the revocation is kept and dispatchResume finishes it (it doesn't say which app),
+  // so go on and revoke the app's Homeserver access now.
+  if (revoked.isErr() && !dispatchPending(revoked.error)) throw revoked.error;
+  // Read the time only now that the revocation is recorded, for the sweep after dispatchResume.
+  noteRevoked(publicKey, clientId, Math.floor(Date.now() / 1000));
+}
+// Then revoke the app's Homeserver grants.
+```
+
+- `storeDir`: an absolute folder kept out of backups. The iOS module excludes it; on Android
+  use a folder under `noBackupFilesDir` or leave it out of the backup rules.
+- `storeKey`: 64 hex characters, generated once (for example with `generateSecretKey`) and
+  kept in device-only secure storage, apart from the identity key.
+- An approval still sending when the user revokes the app can still hand it a Homeserver
+  grant: the grant shows in the grant list once the app uses it, which can be any time later.
+  Note each revoked app, per identity, with the time `dispatchRevokeApp` returned, in Unix seconds as
+  `issued_at` is (read before the call, it can miss the late grant), and after each
+  `dispatchResume` revoke that app's grants issued at or before it. The late grant was issued on
+  this device before the revocation was recorded; one approved after, here or on another device
+  whose clock agrees, stays. Drop the note when the user confirms an approval of that app here
+  after the revocation, so a clock corrected since can't sweep it. The revoked approval's App ID is revoked at the
+  Dispatch all the same.
+- A device whose store is new while the identity already has a Dispatch account (a reinstall,
+  a new phone, a second device) can't approve or revoke enrollments yet: approval is refused
+  with `first-account-present`.
 
 ### <a name="createRecoveryFile"></a>createRecoveryFile
 

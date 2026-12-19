@@ -545,6 +545,250 @@ export async function listGrants(
   );
 }
 
+/** A path a protocol adds to the app's grant, with what it is for. */
+export interface DispatchGrantPath {
+  path: string;
+  purpose: string;
+}
+
+/** What the user approves when an app asks to enroll in Pubky Dispatch through Pubky Auth. */
+export interface DispatchEnrollmentReview {
+  /** Which link this is the review of, its relay and secret included: approval takes only this one. */
+  request: string;
+  /** The identity it was reviewed for: approval takes it only for this one. */
+  identity: string;
+  /** The App ID, z-base-32. */
+  appId: string;
+  /** The client ID the app names itself with in the auth request. */
+  clientId: string;
+  /** The scopes asked for. */
+  scopes: string[];
+  /** The Dispatch permissions the app's certificate will carry. */
+  permissions: string[];
+  /** The scopes whose shared data keys the approval hands to the app. */
+  keyedScopes: string[];
+  /** The paths the protocols add to the app's grant. */
+  grantPaths: DispatchGrantPath[];
+  /** The Homeserver capabilities the grant gives: exactly the auth request's. */
+  capabilities: string;
+  /** The Dispatch the identity is enrolled at, or will be enrolled at on approval. */
+  dispatchOrigin: string;
+  /** When false, approving first enrolls the identity at `dispatchOrigin`. */
+  enrolled: boolean;
+  /**
+   * Whether approving renews this App ID, which an approval on this device enrolled before.
+   * Approval refuses a renewal the review didn't show.
+   */
+  renews: boolean;
+  /**
+   * The certificate the renewal replaces, when `renews`: approval refuses once another one
+   * replaced it, an automatic renewal included, so the user confirms a fresh review.
+   */
+  renewsCertificate: string | null;
+}
+
+/**
+ * Whether a Pubky Auth link carries an app's Pubky Dispatch enrollment request
+ * (`x-pubky-dispatch-request` among its query parameters). Matches the native parser: the
+ * scheme in any case, parameter names percent-decoded, nothing after `#`.
+ */
+export function isDispatchEnrollmentUrl(authUrl: string): boolean {
+  // The URL parser drops leading and trailing spaces and control characters, and tabs and
+  // line breaks anywhere, too.
+  const url = authUrl
+    // eslint-disable-next-line no-control-regex
+    .replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '')
+    .replace(/[\t\n\r]/g, '');
+  if (!/^pubky(auth|ring):/i.test(url)) return false;
+  const [beforeFragment = ''] = url.split('#');
+  const query = beforeFragment.split('?').slice(1).join('?');
+  return query.split('&').some((pair) => {
+    const [name = ''] = pair.split('=');
+    try {
+      return (
+        decodeURIComponent(name.replace(/\+/g, ' ')) ===
+        'x-pubky-dispatch-request'
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** Why the Dispatch signer refused a request, for a message in the user's language. */
+export type DispatchRefusal =
+  | 'no-dispatch'
+  | 'other-pubky'
+  | 'outside-paths'
+  | 'signature'
+  | 'link'
+  | 'origin'
+  | 'request'
+  | 'first-enrollment-held'
+  /**
+   * The identity already has a Dispatch account this device's signer doesn't hold (a reinstall,
+   * a new phone or a second device). This device can't approve or revoke for it yet.
+   */
+  | 'first-account-present';
+
+/**
+ * Why a Dispatch approval or revocation didn't finish though it is kept: `dispatchResume`
+ * finishes it later. A revocation has no deadline: any later `dispatchResume` that gets through
+ * finishes it. An approval is finished only within an hour of its confirmation on the device
+ * clock, after which the user approves again. `clock`:
+ * the device clock disagrees with the Dispatch; an approval confirmed while the clock was off
+ * may expire once it is corrected. `retry`: network, Dispatch or Homeserver.
+ */
+export type DispatchPending = 'retry' | 'clock';
+
+/**
+ * The Dispatch code an error starts with, and whether it is a refusal or a kept approval. Both
+ * bridges pass the native message as is, code first; a code quoted later (a path, a server's
+ * reply) doesn't count.
+ */
+function dispatchCode(
+  message: string
+): ['refused' | 'pending', string] | undefined {
+  const match = /^dispatch-(refused|pending)\/([a-z-]+):/.exec(message);
+  return match
+    ? [match[1] as 'refused' | 'pending', match[2] ?? '']
+    : undefined;
+}
+
+/** The pending reason an error from a Dispatch call carries, if it is one. */
+export function dispatchPending(error: {
+  message: string;
+}): DispatchPending | undefined {
+  const [kind, code] = dispatchCode(error.message) ?? [];
+  if (kind !== 'pending') return undefined;
+  return code === 'retry' || code === 'clock' ? code : undefined;
+}
+
+/** The refusal an error from a Dispatch call carries, if it is one. */
+export function dispatchRefusal(error: {
+  message: string;
+}): DispatchRefusal | undefined {
+  const [kind, code] = dispatchCode(error.message) ?? [];
+  if (kind !== 'refused') return undefined;
+  const known: DispatchRefusal[] = [
+    'no-dispatch',
+    'other-pubky',
+    'outside-paths',
+    'signature',
+    'link',
+    'origin',
+    'request',
+    'first-enrollment-held',
+    'first-account-present',
+  ];
+  return known.find((refusal) => refusal === code);
+}
+
+/**
+ * Check a Dispatch enrollment request carried by a Pubky Auth URL for the identity `publicKey`
+ * and say what approving it grants. Signs and sends nothing, and needs no secret key.
+ *
+ * `storeDir` is an absolute directory for this device's Dispatch signer, which must stay out of
+ * backups: its records open only with `storeKey`, which stays on the device. On iOS this module
+ * excludes it; on Android pick a folder under `noBackupFilesDir`, or leave it out of the app's
+ * backup rules (or turn backups off).
+ * `storeKey` is 64 hex characters, generated once and kept in device-only secure storage. An empty
+ * `storeKey` means this device has no signer store yet: the identity isn't enrolled.
+ */
+export async function dispatchReviewRequest(
+  authUrl: string,
+  publicKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<DispatchEnrollmentReview>> {
+  return typedResult('dispatchReviewRequest', async () =>
+    parseNativeJson<DispatchEnrollmentReview>(
+      await Pubky.dispatchReviewRequest(authUrl, publicKey, storeDir, storeKey)
+    )
+  );
+}
+
+/**
+ * Approve a Dispatch enrollment request the user confirmed: enroll the identity if needed,
+ * sign the approval, hand it to the app, then grant exactly the requested capabilities.
+ * `review` is the review of `authUrl` the user confirmed, as `dispatchReviewRequest` gave it:
+ * approval refuses a review of another request or identity, a renewal of a certificate other
+ * than the one it showed, or a Dispatch other than the one it showed. `storeKey` must not be
+ * empty here: generate it before the first approval.
+ */
+export async function dispatchApproveRequest(
+  authUrl: string,
+  secretKey: string,
+  storeDir: string,
+  storeKey: string,
+  review: DispatchEnrollmentReview
+): Promise<Result<void>> {
+  return typedResult('dispatchApproveRequest', async () => {
+    await Pubky.dispatchApproveRequest(
+      authUrl,
+      secretKey,
+      storeDir,
+      storeKey,
+      JSON.stringify(review)
+    );
+  });
+}
+
+/**
+ * Finish approvals and revocations a failure interrupted, and run the Dispatch signer's
+ * periodic work. Returns how many approvals it delivered. Call it at start and from time to time.
+ */
+export async function dispatchResume(
+  secretKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<number>> {
+  return typedResult('dispatchResume', async () =>
+    Number(await Pubky.dispatchResume(secretKey, storeDir, storeKey))
+  );
+}
+
+/**
+ * Whether this device has Dispatch work for the app `clientId` of the identity `publicKey`: an
+ * enrollment an approval gave it, an approval kept but not signed yet, or a revocation kept for
+ * `dispatchResume`. When true, revoking its access should also call `dispatchRevokeApp`, which
+ * revokes or cancels that work. Needs no secret key; an empty `storeKey` means this device has
+ * no signer store yet.
+ */
+export async function dispatchAppEnrolled(
+  clientId: string,
+  publicKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<boolean>> {
+  return typedResult('dispatchAppEnrolled', async () =>
+    Boolean(
+      await Pubky.dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey)
+    )
+  );
+}
+
+/**
+ * Revoke at the identity's Dispatch the enrollments an approval on this device gave the app
+ * `clientId`, once the user confirmed revoking its access. Resolves whether there was one.
+ * The decision is kept from the start: the app's App IDs are never approved again, even when
+ * this fails. A failure with `dispatchPending` keeps the revocation, and `dispatchResume`
+ * finishes it later without telling which app; go on revoking the app's Homeserver access
+ * then, since its enrollment is on its way out.
+ */
+export async function dispatchRevokeApp(
+  clientId: string,
+  secretKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<boolean>> {
+  return typedResult('dispatchRevokeApp', async () =>
+    Boolean(
+      await Pubky.dispatchRevokeApp(clientId, secretKey, storeDir, storeKey)
+    )
+  );
+}
+
 /** Revoke a grant. Revoking a `parent` also revokes its children. */
 export async function revokeGrant(
   sessionSecret: string,

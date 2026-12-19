@@ -426,6 +426,37 @@ class PubkyModule(reactContext: ReactApplicationContext) :
         runBinding("listGrants", promise) { uniffi.pubkycore.listGrants(sessionSecret) }
 
     @ReactMethod
+    fun dispatchReviewRequest(authUrl: String, publicKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchReviewRequest", promise) {
+            uniffi.pubkycore.dispatchReviewRequest(authUrl, publicKey, storeDir, storeKey)
+        }
+
+    @ReactMethod
+    fun dispatchApproveRequest(authUrl: String, secretKey: String, storeDir: String, storeKey: String, review: String, promise: Promise) =
+        runBinding("dispatchApproveRequest", promise) {
+            uniffi.pubkycore.dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey, review)
+            null
+        }
+
+    @ReactMethod
+    fun dispatchResume(secretKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchResume", promise) {
+            uniffi.pubkycore.dispatchResume(secretKey, storeDir, storeKey).toInt()
+        }
+
+    @ReactMethod
+    fun dispatchAppEnrolled(clientId: String, publicKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchAppEnrolled", promise) {
+            uniffi.pubkycore.dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey)
+        }
+
+    @ReactMethod
+    fun dispatchRevokeApp(clientId: String, secretKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchRevokeApp", promise) {
+            uniffi.pubkycore.dispatchRevokeApp(clientId, secretKey, storeDir, storeKey)
+        }
+
+    @ReactMethod
     fun revokeGrant(sessionSecret: String, grantId: String, promise: Promise) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
