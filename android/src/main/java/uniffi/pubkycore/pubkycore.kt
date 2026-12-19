@@ -1500,7 +1500,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pubkycore_checksum_func_dispatch_app_enrolled() != 49558.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pubkycore_checksum_func_dispatch_approve_request() != 10517.toShort()) {
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_approve_request() != 15283.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_dispatch_resume() != 46676.toShort()) {
@@ -4589,7 +4589,7 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
          *
          * `review` is the JSON of the [`DispatchEnrollmentReview`] the user confirmed, as
          * [`dispatch_review_request`] gave it: approval refuses a review of another request or for
-         * another identity, a renewal the review didn't show, or a Dispatch other than the one it showed. The confirmed
+         * another identity, a renewal of a certificate other than the one it showed, or a Dispatch other than the one it showed. The confirmed
          * request is kept in the store until the app has it, so
          * [`dispatch_resume`] finishes it after a failure.
          */

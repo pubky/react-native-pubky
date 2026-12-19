@@ -578,8 +578,8 @@ if (isDispatchEnrollmentUrl(authUrl)) {
   // with no store yet.
   const review = await dispatchReviewRequest(authUrl, publicKey, storeDir, storeKey);
   if (review.isErr()) throw review.error; // show why, approve nothing
-  // Show review.value (permissions, keyed scopes, grant paths, Dispatch, and whether it
-  // renews the app's access) and wait for the user.
+  // Show review.value (permissions, keyed scopes, grant paths, the Homeserver capabilities,
+  // Dispatch, and whether it renews the app's access) and wait for the user.
   if (!(await userConfirms(review.value))) return;
   // The first approval needs a store key: generate it once and keep it in device-only storage.
   if (!storeKey) storeKey = await createAndSaveStoreKey(); // e.g. with generateSecretKey
@@ -595,25 +595,30 @@ if (isDispatchEnrollmentUrl(authUrl)) {
 // signer's periodic work.
 await dispatchResume(secretKey, storeDir, storeKey);
 
-// When the user revokes an app's access: revoke its Dispatch enrollment too. Its App ID is
-// never approved again, so the app enrolls again with new keys.
+// When the user revokes an app's access: revoke its Dispatch enrollment too, then its
+// Homeserver access. Its App ID is never approved again, so the app enrolls again with new keys.
 // `true` also means an approval kept but not signed yet, or a revocation still kept: revoking
 // cancels or finishes it.
 const enrolled = await dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey);
-if (enrolled.isErr()) throw enrolled.error; // revoke nothing until this is known
-if (enrolled.value) {
+// Can't tell (the store is busy, or this key no longer opens it): don't hold back the
+// Homeserver revocation. Tell the user any Paykit access the app has stays.
+if (enrolled.isOk() && enrolled.value) {
   const revoked = await dispatchRevokeApp(clientId, secretKey, storeDir, storeKey);
   // Refused, or failed on something else: keep the app's access, and let the user try again.
   // Pending: the revocation is kept and dispatchResume finishes it (it doesn't say which app),
   // so go on and revoke the app's Homeserver access now.
   if (revoked.isErr() && !dispatchPending(revoked.error)) throw revoked.error;
 }
+// Then revoke the app's Homeserver grants.
 ```
 
 - `storeDir`: an absolute folder kept out of backups. The iOS module excludes it; on Android
   use a folder under `noBackupFilesDir` or leave it out of the backup rules.
 - `storeKey`: 64 hex characters, generated once (for example with `generateSecretKey`) and
   kept in device-only secure storage, apart from the identity key.
+- An approval still sending when the user revokes the app can still hand it a Homeserver
+  grant: the grant shows in the grant list once the app uses it, and is revoked there like any
+  other. Its App ID is revoked at the Dispatch all the same.
 - A device whose store is new while the identity already has a Dispatch account (a reinstall,
   a new phone, a second device) can't approve or revoke enrollments yet: approval is refused
   with `first-account-present`.

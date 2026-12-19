@@ -236,6 +236,7 @@ it('bridges Dispatch enrollment review and resume', async () => {
     dispatchOrigin: 'https://dispatch.example',
     enrolled: false,
     renews: false,
+    renewsCertificate: null,
   };
   native.dispatchReviewRequest.mockResolvedValueOnce(JSON.stringify(review));
   native.dispatchResume.mockResolvedValueOnce(2);
@@ -271,7 +272,7 @@ it('bridges Dispatch enrollment review and resume', async () => {
     'key',
     JSON.stringify(review)
   );
-  const renewal = { ...review, renews: true };
+  const renewal = { ...review, renews: true, renewsCertificate: 'ab' };
   native.dispatchApproveRequest.mockResolvedValueOnce(null);
   await dispatchApproveRequest(url, 'secret', '/store', 'key', renewal);
   expect(

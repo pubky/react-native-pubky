@@ -3739,7 +3739,7 @@ public func dispatchAppEnrolled(clientId: String, publicKey: String, storeDir: S
  *
  * `review` is the JSON of the [`DispatchEnrollmentReview`] the user confirmed, as
  * [`dispatch_review_request`] gave it: approval refuses a review of another request or for
- * another identity, a renewal the review didn't show, or a Dispatch other than the one it showed. The confirmed
+ * another identity, a renewal of a certificate other than the one it showed, or a Dispatch other than the one it showed. The confirmed
  * request is kept in the store until the app has it, so
  * [`dispatch_resume`] finishes it after a failure.
  */
@@ -4320,7 +4320,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pubkycore_checksum_func_dispatch_app_enrolled() != 49558) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pubkycore_checksum_func_dispatch_approve_request() != 10517) {
+    if (uniffi_pubkycore_checksum_func_dispatch_approve_request() != 15283) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pubkycore_checksum_func_dispatch_resume() != 46676) {

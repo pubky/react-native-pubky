@@ -580,6 +580,11 @@ export interface DispatchEnrollmentReview {
    * Approval refuses a renewal the review didn't show.
    */
   renews: boolean;
+  /**
+   * The certificate the renewal replaces, when `renews`: approval refuses once another one
+   * replaced it, an automatic renewal included, so the user confirms a fresh review.
+   */
+  renewsCertificate: string | null;
 }
 
 /**
