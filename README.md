@@ -611,7 +611,7 @@ if (enrolled.isOk() && enrolled.value) {
   // so go on and revoke the app's Homeserver access now.
   if (revoked.isErr() && !dispatchPending(revoked.error)) throw revoked.error;
   // Read the time only now that the revocation is recorded, for the sweep after dispatchResume.
-  noteRevoked(clientId, Math.floor(Date.now() / 1000));
+  noteRevoked(publicKey, clientId, Math.floor(Date.now() / 1000));
 }
 // Then revoke the app's Homeserver grants.
 ```
@@ -622,7 +622,7 @@ if (enrolled.isOk() && enrolled.value) {
   kept in device-only secure storage, apart from the identity key.
 - An approval still sending when the user revokes the app can still hand it a Homeserver
   grant: the grant shows in the grant list once the app uses it, which can be any time later.
-  Note each revoked app with the time `dispatchRevokeApp` returned, in Unix seconds as
+  Note each revoked app, per identity, with the time `dispatchRevokeApp` returned, in Unix seconds as
   `issued_at` is (read before the call, it can miss the late grant), and after each
   `dispatchResume` revoke that app's grants issued at or before it. The late grant was issued on
   this device before the revocation was recorded; one approved after, here or on another device
