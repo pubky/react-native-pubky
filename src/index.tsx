@@ -633,9 +633,10 @@ export type DispatchRefusal =
 
 /**
  * Why a Dispatch approval or revocation didn't finish though it is kept: `dispatchResume`
- * finishes it later, within an hour of the approval on the device clock. `clock`: the device
- * clock disagrees with the Dispatch; an approval confirmed while the clock was off may expire
- * once it is corrected, and the user approves again. `retry`: network, Dispatch or Homeserver.
+ * finishes it later. A revocation is finished whenever it next runs; an approval only within an
+ * hour of its confirmation on the device clock, after which the user approves again. `clock`:
+ * the device clock disagrees with the Dispatch; an approval confirmed while the clock was off
+ * may expire once it is corrected. `retry`: network, Dispatch or Homeserver.
  */
 export type DispatchPending = 'retry' | 'clock';
 

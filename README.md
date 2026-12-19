@@ -592,7 +592,9 @@ if (isDispatchEnrollmentUrl(authUrl)) {
 }
 
 // At each start, with the key unlocked: finish kept approvals and revocations, and the
-// signer's periodic work.
+// signer's periodic work. Then, for each app the user revoked, revoke what the Homeserver grant
+// list shows for it again: a grant from an approval still sending at the revocation appears
+// only once the app uses it.
 await dispatchResume(secretKey, storeDir, storeKey);
 
 // When the user revokes an app's access: revoke its Dispatch enrollment too, then its
@@ -617,8 +619,9 @@ if (enrolled.isOk() && enrolled.value) {
 - `storeKey`: 64 hex characters, generated once (for example with `generateSecretKey`) and
   kept in device-only secure storage, apart from the identity key.
 - An approval still sending when the user revokes the app can still hand it a Homeserver
-  grant: the grant shows in the grant list once the app uses it, and is revoked there like any
-  other. Its App ID is revoked at the Dispatch all the same.
+  grant: the grant shows in the grant list once the app uses it. Keep the revoked apps, and
+  after each `dispatchResume` revoke what the grant list shows for them. Its App ID is revoked
+  at the Dispatch all the same.
 - A device whose store is new while the identity already has a Dispatch account (a reinstall,
   a new phone, a second device) can't approve or revoke enrollments yet: approval is refused
   with `first-account-present`.
