@@ -632,14 +632,14 @@ export type DispatchRefusal =
   | 'first-account-present';
 
 /**
- * Why a Dispatch approval or revocation didn't finish though it is kept: `dispatchResume`
- * finishes it later. A revocation has no deadline: any later `dispatchResume` that gets through
- * finishes it. An approval is finished only within an hour of its confirmation on the device
- * clock, after which the user approves again. `clock`:
- * the device clock disagrees with the Dispatch; an approval confirmed while the clock was off
- * may expire once it is corrected. `retry`: network, Dispatch or Homeserver.
+ * A saved Dispatch operation is still pending. For `unconfirmed` the grant may
+ * already have reached the requesting app. Check that original request. Never
+ * send a second grant. Resume leaves an unconfirmed delivery pending.
+ * `retry` indicates a network or service interruption. `clock` indicates a
+ * clock mismatch. An undelivered approval expires one hour after the user
+ * confirmed it on the device clock. A revocation has no deadline.
  */
-export type DispatchPending = 'retry' | 'clock';
+export type DispatchPending = 'retry' | 'clock' | 'unconfirmed';
 
 /**
  * The Dispatch code an error starts with, and whether it is a refusal or a kept approval. Both
@@ -661,7 +661,9 @@ export function dispatchPending(error: {
 }): DispatchPending | undefined {
   const [kind, code] = dispatchCode(error.message) ?? [];
   if (kind !== 'pending') return undefined;
-  return code === 'retry' || code === 'clock' ? code : undefined;
+  return code === 'retry' || code === 'clock' || code === 'unconfirmed'
+    ? code
+    : undefined;
 }
 
 /** The refusal an error from a Dispatch call carries, if it is one. */

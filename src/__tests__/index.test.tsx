@@ -675,6 +675,17 @@ it('matches Dispatch links the way the native parser reads them', () => {
   expect(
     dispatchPending({ message: 'dispatch-pending/clock: signer: refused' })
   ).toBe('clock');
+  expect(
+    dispatchPending({ message: 'dispatch-pending/unconfirmed: check the app' })
+  ).toBe('unconfirmed');
+  for (const message of [
+    'server: dispatch-pending/unconfirmed: error',
+    'dispatch-pending/unconfirmed-extra: error',
+    'dispatch-refused/unconfirmed: error',
+    'dispatch-pending/unconfirmed',
+  ]) {
+    expect(dispatchPending({ message })).toBeUndefined();
+  }
   expect(dispatchPending({ message: 'dispatch-refused/request: signer' })).toBe(
     undefined
   );

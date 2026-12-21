@@ -587,7 +587,11 @@ if (isDispatchEnrollmentUrl(authUrl)) {
   const approved = await dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey, review.value);
   if (approved.isErr()) {
     dispatchRefusal(approved.error); // refused for good, e.g. 'no-dispatch'
-    dispatchPending(approved.error); // kept: dispatchResume finishes it, e.g. 'clock'
+    const pending = dispatchPending(approved.error);
+    // For 'unconfirmed', check the original request in the app. The grant may
+    // have arrived. dispatchResume skips this approval to avoid a second grant.
+    if (pending === 'unconfirmed') return;
+    // 'retry' and 'clock' can resume within the original approval window.
   }
 }
 
