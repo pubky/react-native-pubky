@@ -589,7 +589,8 @@ if (isDispatchEnrollmentUrl(authUrl)) {
     dispatchRefusal(approved.error); // refused for good, e.g. 'no-dispatch'
     const pending = dispatchPending(approved.error);
     // For 'unconfirmed', check the original request in the app. The grant may
-    // have arrived. dispatchResume skips this approval to avoid a second grant.
+    // have arrived. dispatchResume skips this approval to avoid a second grant and
+    // keeps it, past its hour too, until the app is revoked.
     if (pending === 'unconfirmed') return;
     // 'retry' and 'clock' can resume within the original approval window.
   }
@@ -628,22 +629,13 @@ if (enrolled.isOk() && enrolled.value) {
 - `storeKey`: 64 hex characters, generated once (for example with `generateSecretKey`) and
   kept in device-only secure storage, apart from the identity key.
 - An approval already in flight can deliver a Homeserver grant that first appears in
-  `listGrants` when the app uses it. Keep cleanup pending for that identity across
-  restarts and recheck after `dispatchResume`. A missing entry does not prove the
-  grant was never delivered.
+  `listGrants` when the app uses it. `dispatchApproveRequest` returns no grant ID, so
+  nothing ties that grant to the revoked approval: the user revokes it in the list like
+  any other. The revoked Dispatch App ID stays revoked. Re-enrollment needs new keys.
 - Never revoke by `client_id` and time alone. A replacement approved later in the
   same second can have the same `issued_at` as the old grant, even with synchronized
   clocks. A cutoff can include both. Changing the comparison to exclude that second
   can miss the old grant.
-- Revoke a late grant automatically only if you can tie its exact `grant_id` to the
-  revoked approval. This binding returns no grant ID from `dispatchApproveRequest`,
-  and `listGrants` has no approval ID. Without that link, leave ambiguous grants
-  untouched and show that cleanup is pending. The user can still revoke a specific
-  listed grant through the existing grant review.
-- Keep cleanup pending until every grant from the revoked approval is confirmed
-  revoked or otherwise known to be unusable. A replacement sign-in can fail
-  after the user confirms it. Even a successful sign-in says nothing about the old
-  grant. The revoked Dispatch App ID stays revoked. Re-enrollment needs new keys.
 - A device whose store is new while the identity already has a Dispatch account (a reinstall,
   a new phone, a second device) can't approve or revoke enrollments yet: approval is refused
   with `first-account-present`.
