@@ -595,44 +595,55 @@ if (isDispatchEnrollmentUrl(authUrl)) {
   }
 }
 
-// At each start, with the key unlocked: finish kept approvals and revocations, and the
-// signer's periodic work. Then, for each app the user revoked, revoke its grants the Homeserver
-// grant list shows issued at or before the revocation: a grant from an approval still sending
-// at the revocation appears only once the app uses it.
+// At startup with the key unlocked, resume work the signer has kept.
+// The count does not identify any approval or confirm a particular revocation.
 await dispatchResume(secretKey, storeDir, storeKey);
+```
 
-// When the user revokes an app's access: revoke its Dispatch enrollment too, then its
-// Homeserver access. Its App ID is never approved again, so the app enrolls again with new keys.
-// `true` also means an approval kept but not signed yet, or a revocation still kept: revoking
-// cancels or finishes it.
+When the user revokes access, save the identity and the exact Homeserver grant IDs
+they selected before making changes. Check the scope of the decision.
+`dispatchRevokeApp` covers this identity's Dispatch enrollments on this device
+for the supplied `clientId`. Apps supply their own client IDs. Selecting one
+Homeserver grant does not authorize revoking every enrollment with that name.
+
+```js
+// Only when the confirmed scope includes those Dispatch enrollments.
 const enrolled = await dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey);
-// Can't tell (the store is busy, or this key no longer opens it): don't hold back the
-// Homeserver revocation. Tell the user any Paykit access the app has stays.
 if (enrolled.isOk() && enrolled.value) {
+  // This also cancels a kept approval or finishes a kept revocation.
   const revoked = await dispatchRevokeApp(clientId, secretKey, storeDir, storeKey);
-  // Refused, or failed on something else: keep the app's access, and let the user try again.
-  // Pending: the revocation is kept and dispatchResume finishes it (it doesn't say which app),
-  // so go on and revoke the app's Homeserver access now.
-  if (revoked.isErr() && !dispatchPending(revoked.error)) throw revoked.error;
-  // Read the time only now that the revocation is recorded, for the sweep after dispatchResume.
-  noteRevoked(publicKey, clientId, Math.floor(Date.now() / 1000));
+  if (revoked.isErr()) {
+    const pending = dispatchPending(revoked.error);
+    // A kept revocation can finish on resume. Otherwise stop and report the error.
+    if (pending !== 'retry' && pending !== 'clock') throw revoked.error;
+  }
 }
-// Then revoke the app's Homeserver grants.
+// If the enrollment check failed, warn that Paykit access may remain.
+// Recheck the identity, selected grant IDs and affected children before calling
+// revokeGrant for the confirmed IDs. Protect the management session.
 ```
 
 - `storeDir`: an absolute folder kept out of backups. The iOS module excludes it; on Android
   use a folder under `noBackupFilesDir` or leave it out of the backup rules.
 - `storeKey`: 64 hex characters, generated once (for example with `generateSecretKey`) and
   kept in device-only secure storage, apart from the identity key.
-- An approval still sending when the user revokes the app can still hand it a Homeserver
-  grant: the grant shows in the grant list once the app uses it, which can be any time later.
-  Note each revoked app, per identity, with the time `dispatchRevokeApp` returned, in Unix seconds as
-  `issued_at` is (read before the call, it can miss the late grant), and after each
-  `dispatchResume` revoke that app's grants issued at or before it. The late grant was issued on
-  this device before the revocation was recorded; one approved after, here or on another device
-  whose clock agrees, stays. Drop the note when the user confirms an approval of that app here
-  after the revocation, so a clock corrected since can't sweep it. The revoked approval's App ID is revoked at the
-  Dispatch all the same.
+- An approval already in flight can deliver a Homeserver grant that first appears in
+  `listGrants` when the app uses it. Keep cleanup pending for that identity across
+  restarts and recheck after `dispatchResume`. A missing entry does not prove the
+  grant was never delivered.
+- Never revoke by `client_id` and time alone. A replacement approved later in the
+  same second can have the same `issued_at` as the old grant, even with synchronized
+  clocks. A cutoff can include both. Changing the comparison to exclude that second
+  can miss the old grant.
+- Revoke a late grant automatically only if you can tie its exact `grant_id` to the
+  revoked approval. This binding returns no grant ID from `dispatchApproveRequest`,
+  and `listGrants` has no approval ID. Without that link, leave ambiguous grants
+  untouched and show that cleanup is pending. The user can still revoke a specific
+  listed grant through the existing grant review.
+- Keep cleanup pending until every grant from the revoked approval is confirmed
+  revoked or otherwise known to be unusable. A replacement sign-in can fail
+  after the user confirms it. Even a successful sign-in says nothing about the old
+  grant. The revoked Dispatch App ID stays revoked. Re-enrollment needs new keys.
 - A device whose store is new while the identity already has a Dispatch account (a reinstall,
   a new phone, a second device) can't approve or revoke enrollments yet: approval is refused
   with `first-account-present`.
