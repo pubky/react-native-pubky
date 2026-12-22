@@ -629,7 +629,9 @@ export type DispatchRefusal =
    * The identity already has a Dispatch account this device's signer doesn't hold (a reinstall,
    * a new phone or a second device). This device can't approve or revoke for it yet.
    */
-  | 'first-account-present';
+  | 'first-account-present'
+  /** Another app or device manages the identity now: this device signs nothing for it. */
+  | 'other-signer';
 
 /**
  * A saved Dispatch operation is still pending. For `unconfirmed` the grant may
@@ -682,6 +684,7 @@ export function dispatchRefusal(error: {
     'request',
     'first-enrollment-held',
     'first-account-present',
+    'other-signer',
   ];
   return known.find((refusal) => refusal === code);
 }
@@ -747,6 +750,25 @@ export async function dispatchResume(
 ): Promise<Result<number>> {
   return typedResult('dispatchResume', async () =>
     Number(await Pubky.dispatchResume(secretKey, storeDir, storeKey))
+  );
+}
+
+/**
+ * The ID of this install's signer for the identity of `secretKey` (hex), or `undefined` before its
+ * first approval. Keep it in device-only secure storage, beside `storeKey`, and read it again after
+ * each approval: if the store gets lost, an identity whose Dispatch names this ID was managed by
+ * this install. Sends nothing.
+ */
+export async function dispatchInstallId(
+  secretKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<string | undefined>> {
+  return typedResult(
+    'dispatchInstallId',
+    async () =>
+      (await Pubky.dispatchInstallId(secretKey, storeDir, storeKey)) ??
+      undefined
   );
 }
 

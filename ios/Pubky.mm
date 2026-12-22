@@ -115,6 +115,12 @@ RCT_EXTERN_METHOD(dispatchResume:(NSString *)secretKey
                   withResolver:(RCTPromiseResolveBlock)resolve
                   withRejecter:(RCTPromiseRejectBlock)reject)
 
+RCT_EXTERN_METHOD(dispatchInstallId:(NSString *)secretKey
+                  storeDir:(NSString *)storeDir
+                  storeKey:(NSString *)storeKey
+                  withResolver:(RCTPromiseResolveBlock)resolve
+                  withRejecter:(RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(dispatchAppEnrolled:(NSString *)clientId
                   publicKey:(NSString *)publicKey
                   storeDir:(NSString *)storeDir

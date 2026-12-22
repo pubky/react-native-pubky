@@ -567,6 +567,7 @@ import {
   dispatchReviewRequest,
   dispatchApproveRequest,
   dispatchResume,
+  dispatchInstallId,
   dispatchAppEnrolled,
   dispatchRevokeApp,
   dispatchRefusal,
@@ -638,7 +639,11 @@ if (enrolled.isOk() && enrolled.value) {
   can miss the old grant.
 - A device whose store is new while the identity already has a Dispatch account (a reinstall,
   a new phone, a second device) can't approve or revoke enrollments yet: approval is refused
-  with `first-account-present`.
+  with `first-account-present`. Once another app or device took over, this one is refused with
+  `other-signer`.
+- After each approval, save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only
+  secure storage, beside `storeKey`. If the store gets lost, an identity whose Dispatch names
+  this ID was managed by this install.
 
 ### <a name="createRecoveryFile"></a>createRecoveryFile
 

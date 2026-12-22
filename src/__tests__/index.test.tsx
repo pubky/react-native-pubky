@@ -49,6 +49,7 @@ jest.mock('react-native', () => {
     dispatchApproveRequest: jest.fn(),
     dispatchResume: jest.fn(),
     dispatchAppEnrolled: jest.fn(),
+    dispatchInstallId: jest.fn(),
     dispatchRevokeApp: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
     startStorageEventStream: jest.fn(async () => undefined),
@@ -95,6 +96,7 @@ import {
   listGrants,
   dispatchApproveRequest,
   dispatchAppEnrolled,
+  dispatchInstallId,
   dispatchPending,
   dispatchRefusal,
   dispatchRevokeApp,
@@ -131,6 +133,7 @@ const native = NativeModules.Pubky as {
   dispatchApproveRequest: jest.Mock;
   dispatchResume: jest.Mock;
   dispatchAppEnrolled: jest.Mock;
+  dispatchInstallId: jest.Mock;
   dispatchRevokeApp: jest.Mock;
   removeEventListener: jest.Mock;
   startStorageEventStream: jest.Mock;
@@ -594,6 +597,25 @@ it('keeps the error kind of a failed event stream', async () => {
   });
 });
 
+it('returns the signer ID of this install, or none before the first approval', async () => {
+  native.dispatchInstallId
+    .mockResolvedValueOnce('ab'.repeat(16))
+    .mockResolvedValueOnce(null);
+
+  const saved = await dispatchInstallId('secret', '/store', 'key');
+  const none = await dispatchInstallId('secret', '/store', '');
+
+  expect(native.dispatchInstallId).toHaveBeenNthCalledWith(
+    1,
+    'secret',
+    '/store',
+    'key'
+  );
+  expect(saved.isOk() && saved.value).toBe('ab'.repeat(16));
+  expect(none.isOk()).toBe(true);
+  expect(none.isOk() && none.value).toBeUndefined();
+});
+
 it('bridges Dispatch app revocation and reads refusal codes', async () => {
   native.dispatchAppEnrolled.mockResolvedValueOnce(true);
   native.dispatchRevokeApp.mockResolvedValueOnce(true);
@@ -625,6 +647,9 @@ it('bridges Dispatch app revocation and reads refusal codes', async () => {
       message: 'dispatch-refused/first-account-present: signer',
     })
   ).toBe('first-account-present');
+  expect(
+    dispatchRefusal({ message: 'dispatch-refused/other-signer: signer' })
+  ).toBe('other-signer');
   expect(dispatchRefusal({ message: 'dispatch-refused/new-thing: x' })).toBe(
     undefined
   );
