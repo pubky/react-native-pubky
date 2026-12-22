@@ -637,7 +637,8 @@ export type DispatchRefusal =
   | 'first-enrollment-changed'
   /**
    * The identity already has a Dispatch account this device's signer doesn't hold (a reinstall,
-   * a new phone or a second device). This device can't approve or revoke for it yet.
+   * a new phone or a second device). This device can't approve or revoke for it yet. After a
+   * reinstall, `dispatchRestore` is the way on.
    */
   | 'first-account-present'
   /** Another app or device manages the identity now: this device signs nothing for it. */
@@ -646,7 +647,12 @@ export type DispatchRefusal =
    * Another connected app holds the shop label the request asks for: disconnect it first.
    * `dispatchLabelHolder` names it.
    */
-  | 'label-taken';
+  | 'label-taken'
+  /**
+   * `dispatchRestore` can't go on by itself: the signer's records are damaged, or the Dispatch
+   * needs a newer signer.
+   */
+  | 'restore';
 
 /**
  * A saved Dispatch operation is still pending. For `unconfirmed` the grant may
@@ -703,6 +709,7 @@ export function dispatchRefusal(error: {
     'first-account-present',
     'other-signer',
     'label-taken',
+    'restore',
   ];
   return known.find((refusal) => refusal === code);
 }
@@ -799,6 +806,45 @@ export async function dispatchInstallId(
     async () =>
       (await Pubky.dispatchInstallId(secretKey, storeDir, storeKey)) ??
       undefined
+  );
+}
+
+/** What `dispatchRestore` found or did. */
+export interface DispatchRestored {
+  /**
+   * `none`: the identity has no Dispatch account. `other`: another app or device signs for it, and
+   * nothing was done. `signing`: this install signs for it.
+   */
+  state: 'none' | 'other' | 'signing';
+  /**
+   * The client IDs of the apps that still have a Homeserver grant and lost their Dispatch
+   * enrollment: the user connects them again.
+   */
+  reconnect: string[];
+}
+
+/**
+ * Have this install sign for the identity of `secretKey` again after its signer records were lost,
+ * for example by a reinstall. Call it as part of the user's own action, which confirms it: restoring
+ * the identity, or signing in with it. It restores only when the identity's Dispatch names
+ * `remembered`, the ID `dispatchInstallId` gave before, or this install. After an error or an
+ * interruption, call it again: it finishes what it started.
+ */
+export async function dispatchRestore(
+  secretKey: string,
+  storeDir: string,
+  storeKey: string,
+  remembered: string | undefined
+): Promise<Result<DispatchRestored>> {
+  return typedResult('dispatchRestore', async () =>
+    parseNativeJson<DispatchRestored>(
+      await Pubky.dispatchRestore(
+        secretKey,
+        storeDir,
+        storeKey,
+        remembered ?? null
+      )
+    )
   );
 }
 

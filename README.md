@@ -568,6 +568,7 @@ import {
   dispatchApproveRequest,
   dispatchResume,
   dispatchInstallId,
+  dispatchRestore,
   dispatchEnrolledApps,
   dispatchAppEnrolled,
   dispatchRevokeApp,
@@ -641,12 +642,12 @@ if (enrolled.isOk() && enrolled.value) {
   clocks. A cutoff can include both. Changing the comparison to exclude that second
   can miss the old grant.
 - A device whose store is new while the identity already has a Dispatch account (a reinstall,
-  a new phone, a second device) can't approve or revoke enrollments yet: approval is refused
+  a new phone, a second device) can't approve or revoke enrollments: approval is refused
   with `first-account-present`. Once another app or device took over, this one is refused with
   `other-signer`.
 - After `first-enrollment-held` the user can approve again. `first-enrollment-expired`,
-  `first-enrollment-changed`, `first-account-present` and `other-signer` don't clear up on this
-  device yet: say so instead of offering the approval again.
+  `first-enrollment-changed`, `first-account-present` and `other-signer` don't clear up by
+  approving again: say so instead of offering it.
 - A shop's label belongs to one app. A request for a label that another connected app holds is
   refused with `label-taken`, and `dispatchLabelHolder(error)` names that app: the user
   disconnects it first. It may never have used its approval, and `listGrants` doesn't show it
@@ -654,7 +655,13 @@ if (enrolled.isOk() && enrolled.value) {
 - After each approval, save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only
   secure storage, beside `storeKey`. If the store gets lost, an identity whose `identity.json`
   names this ID was managed by this install. The ID is 16 bytes in hex, `signer` in the file is
-  base64url without padding: compare the bytes.
+  base64url without padding: compare the bytes. Don't save it after `first-account-present` or
+  `other-signer`: the Dispatch names another install then.
+- `dispatchRestore(secretKey, storeDir, storeKey, rememberedId)` sets the signer up again after its
+  store got lost, when the identity's Dispatch names the remembered ID. Otherwise it returns `other`
+  and changes nothing. The connected apps stay connected. Only when the signer's backup can't be
+  used, `reconnect` has the client IDs of the apps the user must connect again. After an error or an
+  interruption, call it again.
 
 ### <a name="createRecoveryFile"></a>createRecoveryFile
 

@@ -50,6 +50,7 @@ jest.mock('react-native', () => {
     dispatchResume: jest.fn(),
     dispatchAppEnrolled: jest.fn(),
     dispatchInstallId: jest.fn(),
+    dispatchRestore: jest.fn(),
     dispatchEnrolledApps: jest.fn(),
     dispatchRevokeApp: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
@@ -98,6 +99,7 @@ import {
   dispatchApproveRequest,
   dispatchAppEnrolled,
   dispatchInstallId,
+  dispatchRestore,
   dispatchEnrolledApps,
   dispatchLabelHolder,
   dispatchPending,
@@ -137,6 +139,7 @@ const native = NativeModules.Pubky as {
   dispatchResume: jest.Mock;
   dispatchAppEnrolled: jest.Mock;
   dispatchInstallId: jest.Mock;
+  dispatchRestore: jest.Mock;
   dispatchEnrolledApps: jest.Mock;
   dispatchRevokeApp: jest.Mock;
   removeEventListener: jest.Mock;
@@ -619,6 +622,31 @@ it('returns the signer ID of this install, or none before the first approval', a
   expect(saved.isOk() && saved.value).toBe('ab'.repeat(16));
   expect(none.isOk()).toBe(true);
   expect(none.isOk() && none.value).toBeUndefined();
+});
+
+it('restores the signer this install was and names the apps to connect again', async () => {
+  native.dispatchRestore
+    .mockResolvedValueOnce('{"state":"other","reconnect":[]}')
+    .mockResolvedValueOnce('{"state":"signing","reconnect":["to.bitkit"]}')
+    .mockRejectedValueOnce(new Error('dispatch-refused/restore: records'));
+
+  const other = await dispatchRestore('secret', '/store', 'key', undefined);
+  const restored = await dispatchRestore('secret', '/store', 'key', 'id');
+  const failed = await dispatchRestore('secret', '/store', 'key', 'id');
+
+  expect(native.dispatchRestore.mock.calls.slice(0, 2)).toEqual([
+    ['secret', '/store', 'key', null],
+    ['secret', '/store', 'key', 'id'],
+  ]);
+  expect(other.isOk() && other.value).toEqual({
+    state: 'other',
+    reconnect: [],
+  });
+  expect(restored.isOk() && restored.value).toEqual({
+    state: 'signing',
+    reconnect: ['to.bitkit'],
+  });
+  expect(failed.isErr() && dispatchRefusal(failed.error)).toBe('restore');
 });
 
 it('lists the enrolled apps and names the one that holds a shop label', async () => {
