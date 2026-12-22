@@ -51,6 +51,7 @@ jest.mock('react-native', () => {
     dispatchAppEnrolled: jest.fn(),
     dispatchInstallId: jest.fn(),
     dispatchRestore: jest.fn(),
+    dispatchTakeOverSigning: jest.fn(),
     dispatchEnrolledApps: jest.fn(),
     dispatchRevokeApp: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
@@ -100,6 +101,7 @@ import {
   dispatchAppEnrolled,
   dispatchInstallId,
   dispatchRestore,
+  dispatchTakeOverSigning,
   dispatchEnrolledApps,
   dispatchLabelHolder,
   dispatchPending,
@@ -140,6 +142,7 @@ const native = NativeModules.Pubky as {
   dispatchAppEnrolled: jest.Mock;
   dispatchInstallId: jest.Mock;
   dispatchRestore: jest.Mock;
+  dispatchTakeOverSigning: jest.Mock;
   dispatchEnrolledApps: jest.Mock;
   dispatchRevokeApp: jest.Mock;
   removeEventListener: jest.Mock;
@@ -647,6 +650,26 @@ it('restores the signer this install was and names the apps to connect again', a
     reconnect: ['to.bitkit'],
   });
   expect(failed.isErr() && dispatchRefusal(failed.error)).toBe('restore');
+});
+
+it('takes signing over and names the apps to connect again', async () => {
+  native.dispatchTakeOverSigning
+    .mockResolvedValueOnce('{"state":"signing","reconnect":["to.bitkit"]}')
+    .mockRejectedValueOnce(new Error('dispatch-pending/retry: offline'));
+
+  const taken = await dispatchTakeOverSigning('secret', '/store', 'key');
+  const failed = await dispatchTakeOverSigning('secret', '/store', 'key');
+
+  expect(native.dispatchTakeOverSigning.mock.calls[0]).toEqual([
+    'secret',
+    '/store',
+    'key',
+  ]);
+  expect(taken.isOk() && taken.value).toEqual({
+    state: 'signing',
+    reconnect: ['to.bitkit'],
+  });
+  expect(failed.isErr() && dispatchPending(failed.error)).toBe('retry');
 });
 
 it('lists the enrolled apps and names the one that holds a shop label', async () => {

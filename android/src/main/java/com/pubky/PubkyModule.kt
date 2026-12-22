@@ -457,6 +457,12 @@ class PubkyModule(reactContext: ReactApplicationContext) :
         }
 
     @ReactMethod
+    fun dispatchTakeOverSigning(secretKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchTakeOverSigning", promise) {
+            uniffi.pubkycore.dispatchTakeOverSigning(secretKey, storeDir, storeKey)
+        }
+
+    @ReactMethod
     fun dispatchEnrolledApps(publicKey: String, storeDir: String, storeKey: String, promise: Promise) =
         runBinding("dispatchEnrolledApps", promise) {
             Arguments.fromList(uniffi.pubkycore.dispatchEnrolledApps(publicKey, storeDir, storeKey))

@@ -569,6 +569,7 @@ import {
   dispatchResume,
   dispatchInstallId,
   dispatchRestore,
+  dispatchTakeOverSigning,
   dispatchEnrolledApps,
   dispatchAppEnrolled,
   dispatchRevokeApp,
@@ -645,9 +646,10 @@ if (enrolled.isOk() && enrolled.value) {
   a new phone, a second device) can't approve or revoke enrollments: approval is refused
   with `first-account-present`. Once another app or device took over, this one is refused with
   `other-signer`.
-- After `first-enrollment-held` the user can approve again. `first-enrollment-expired`,
-  `first-enrollment-changed`, `first-account-present` and `other-signer` don't clear up by
-  approving again: say so instead of offering it.
+- After `first-enrollment-held` the user can approve again. `first-enrollment-expired` doesn't
+  clear up on this device yet, and `first-enrollment-changed`, `first-account-present` and
+  `other-signer` only through `dispatchRestore` or `dispatchTakeOverSigning`: say so instead of
+  offering the approval again.
 - A shop's label belongs to one app. A request for a label that another connected app holds is
   refused with `label-taken`, and `dispatchLabelHolder(error)` names that app: the user
   disconnects it first. It may never have used its approval, and `listGrants` doesn't show it
@@ -662,6 +664,10 @@ if (enrolled.isOk() && enrolled.value) {
   and changes nothing. The connected apps stay connected. Only when the signer's backup can't be
   used, `reconnect` has the client IDs of the apps the user must connect again. After an error or an
   interruption, call it again.
+- `dispatchTakeOverSigning(secretKey, storeDir, storeKey)` has this device sign for the identity
+  instead of the app or device that does now, and is otherwise like `dispatchRestore`. Call it only
+  when the user asks for it: the other one stops, and two installs that take over by themselves
+  would do so in turns forever.
 
 ### <a name="createRecoveryFile"></a>createRecoveryFile
 

@@ -633,15 +633,21 @@ export type DispatchRefusal =
   | 'first-enrollment-held'
   /** The first enrollment expired before the Dispatch took it. This device can't redo it yet. */
   | 'first-enrollment-expired'
-  /** The identity's Dispatch account changed meanwhile, most likely by another app or device. */
+  /**
+   * The identity's Dispatch account changed meanwhile, most likely by another app or device.
+   * `dispatchTakeOverSigning` is the way on.
+   */
   | 'first-enrollment-changed'
   /**
    * The identity already has a Dispatch account this device's signer doesn't hold (a reinstall,
-   * a new phone or a second device). This device can't approve or revoke for it yet. After a
-   * reinstall, `dispatchRestore` is the way on.
+   * a new phone or a second device). This device can't approve or revoke for it before
+   * `dispatchRestore` after a reinstall, or else `dispatchTakeOverSigning`.
    */
   | 'first-account-present'
-  /** Another app or device manages the identity now: this device signs nothing for it. */
+  /**
+   * Another app or device manages the identity now: this device signs nothing for it before
+   * `dispatchTakeOverSigning`.
+   */
   | 'other-signer'
   /**
    * Another connected app holds the shop label the request asks for: disconnect it first.
@@ -649,8 +655,8 @@ export type DispatchRefusal =
    */
   | 'label-taken'
   /**
-   * `dispatchRestore` can't go on by itself: the signer's records are damaged, or the Dispatch
-   * needs a newer signer.
+   * `dispatchRestore` or `dispatchTakeOverSigning` can't go on by itself: the signer's records are
+   * damaged, or the Dispatch needs a newer signer.
    */
   | 'restore';
 
@@ -809,7 +815,7 @@ export async function dispatchInstallId(
   );
 }
 
-/** What `dispatchRestore` found or did. */
+/** What `dispatchRestore` or `dispatchTakeOverSigning` found or did. */
 export interface DispatchRestored {
   /**
    * `none`: the identity has no Dispatch account. `other`: another app or device signs for it, and
@@ -844,6 +850,23 @@ export async function dispatchRestore(
         storeKey,
         remembered ?? null
       )
+    )
+  );
+}
+
+/**
+ * Have this install sign for the identity of `secretKey` in place of the app or device that signs
+ * for it now, which stops. Call it only when the user asks for it, never by itself. It goes on and
+ * answers like `dispatchRestore`, except that `state` is never `other`.
+ */
+export async function dispatchTakeOverSigning(
+  secretKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<DispatchRestored>> {
+  return typedResult('dispatchTakeOverSigning', async () =>
+    parseNativeJson<DispatchRestored>(
+      await Pubky.dispatchTakeOverSigning(secretKey, storeDir, storeKey)
     )
   );
 }

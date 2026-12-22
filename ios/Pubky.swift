@@ -287,6 +287,16 @@ class Pubky: RCTEventEmitter {
         }
     }
 
+    @objc(dispatchTakeOverSigning:storeDir:storeKey:withResolver:withRejecter:)
+    func dispatchTakeOverSigning(_ secretKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                try PubkyBridge.excludeFromBackup(storeDir)
+                resolve(try react_native_pubky.dispatchTakeOverSigning(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey))
+            } catch { PubkyBridge.reject(error, operation: "dispatchTakeOverSigning", reject: reject) }
+        }
+    }
+
     @objc(dispatchEnrolledApps:storeDir:storeKey:withResolver:withRejecter:)
     func dispatchEnrolledApps(_ publicKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
