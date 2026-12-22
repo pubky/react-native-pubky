@@ -3786,6 +3786,34 @@ public func dispatchInstallId(secretKey: String, storeDir: String, storeKey: Str
 })
 }
 /**
+ * Have this install sign for the identity of `secret_key` again after its records got lost, for
+ * example by a reinstall. Call it as part of the user's own action, which confirms it: restoring
+ * the identity in this app, or signing in with it.
+ *
+ * It restores only when the newest `identity.json` names `remembered`, the ID that
+ * [`dispatch_install_id`] gave before, or this install. The signer's backup is used. Only when that
+ * is missing, unreadable or still stale at a second try does it go on with the identity key alone.
+ *
+ * Returns JSON:
+ * - `state`: `signing`, `other` when another install signs for the identity and nothing was done,
+ * or `none` when the identity has no Dispatch account;
+ * - `reconnect`: the client IDs of the apps that still have a Homeserver grant and no Dispatch
+ * enrollment any more, so the user connects them again.
+ *
+ * After an error or an interruption, call it again: it finishes what it started. A version it
+ * signed before that, [`dispatch_resume`] delivers too.
+ */
+public func dispatchRestore(secretKey: String, storeDir: String, storeKey: String, remembered: String?)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
+    uniffi_pubkycore_fn_func_dispatch_restore(
+        FfiConverterString.lower(secretKey),
+        FfiConverterString.lower(storeDir),
+        FfiConverterString.lower(storeKey),
+        FfiConverterOptionString.lower(remembered),$0
+    )
+})
+}
+/**
  * Finish the approvals of this identity that were confirmed but not delivered, then run the
  * signer's periodic work (signer host guide 2.14, 3.1, 3.2). Returns how many approvals it
  * delivered. Call it at each start and from time to time. An empty `store_key` means no store
@@ -3827,6 +3855,24 @@ public func dispatchRevokeApp(clientId: String, secretKey: String, storeDir: Str
     return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
     uniffi_pubkycore_fn_func_dispatch_revoke_app(
         FfiConverterString.lower(clientId),
+        FfiConverterString.lower(secretKey),
+        FfiConverterString.lower(storeDir),
+        FfiConverterString.lower(storeKey),$0
+    )
+})
+}
+/**
+ * Take the identity of `secret_key` over from the app or device that signs for it now. That one
+ * stops signing, and the apps the user connected stay connected. Call it only as the user's own
+ * action, which confirms it.
+ *
+ * Also the way on after `other-signer`, `first-account-present` and `first-enrollment-changed`.
+ * It goes on, answers and is called again like [`dispatch_restore`], except that `state` is never
+ * `other`.
+ */
+public func dispatchTakeOverSigning(secretKey: String, storeDir: String, storeKey: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
+    uniffi_pubkycore_fn_func_dispatch_take_over_signing(
         FfiConverterString.lower(secretKey),
         FfiConverterString.lower(storeDir),
         FfiConverterString.lower(storeKey),$0
@@ -4363,6 +4409,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pubkycore_checksum_func_dispatch_install_id() != 52478) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_pubkycore_checksum_func_dispatch_restore() != 47876) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_pubkycore_checksum_func_dispatch_resume() != 46676) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -4370,6 +4419,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pubkycore_checksum_func_dispatch_revoke_app() != 33718) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pubkycore_checksum_func_dispatch_take_over_signing() != 17006) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pubkycore_checksum_func_generate_mnemonic_phrase() != 38398) {
