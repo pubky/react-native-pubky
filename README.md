@@ -568,6 +568,7 @@ import {
   dispatchApproveRequest,
   dispatchResume,
   dispatchInstallId,
+  dispatchEnrolledApps,
   dispatchAppEnrolled,
   dispatchRevokeApp,
   dispatchRefusal,
@@ -641,6 +642,10 @@ if (enrolled.isOk() && enrolled.value) {
   a new phone, a second device) can't approve or revoke enrollments yet: approval is refused
   with `first-account-present`. Once another app or device took over, this one is refused with
   `other-signer`.
+- A shop's label belongs to one app. A request for a label that another connected app holds is
+  refused with `label-taken`, and `dispatchLabelHolder(error)` names that app: the user
+  disconnects it first. It may never have used its approval, and `listGrants` doesn't show it
+  then. `dispatchEnrolledApps(publicKey, storeDir, storeKey)` does.
 - After each approval, save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only
   secure storage, beside `storeKey`. If the store gets lost, an identity whose Dispatch names
   this ID was managed by this install.

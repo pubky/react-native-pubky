@@ -631,7 +631,12 @@ export type DispatchRefusal =
    */
   | 'first-account-present'
   /** Another app or device manages the identity now: this device signs nothing for it. */
-  | 'other-signer';
+  | 'other-signer'
+  /**
+   * Another connected app holds the shop label the request asks for: disconnect it first.
+   * `dispatchLabelHolder` names it.
+   */
+  | 'label-taken';
 
 /**
  * A saved Dispatch operation is still pending. For `unconfirmed` the grant may
@@ -685,8 +690,19 @@ export function dispatchRefusal(error: {
     'first-enrollment-held',
     'first-account-present',
     'other-signer',
+    'label-taken',
   ];
   return known.find((refusal) => refusal === code);
+}
+
+/** The client ID of the connected app a `label-taken` refusal names, when this device knows it. */
+export function dispatchLabelHolder(error: {
+  message: string;
+}): string | undefined {
+  return (
+    /^dispatch-refused\/label-taken: (.+)$/.exec(error.message)?.[1] ??
+    undefined
+  );
 }
 
 /**
@@ -769,6 +785,22 @@ export async function dispatchInstallId(
     async () =>
       (await Pubky.dispatchInstallId(secretKey, storeDir, storeKey)) ??
       undefined
+  );
+}
+
+/**
+ * The client IDs of the apps that approvals on this device enrolled for the identity `publicKey`.
+ * They include an app that never used its approval, which `listGrants` doesn't show:
+ * `dispatchRevokeApp` disconnects it too. Needs no secret key; an empty `storeKey` means this
+ * device has no signer store yet.
+ */
+export async function dispatchEnrolledApps(
+  publicKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<string[]>> {
+  return typedResult('dispatchEnrolledApps', () =>
+    Pubky.dispatchEnrolledApps(publicKey, storeDir, storeKey)
   );
 }
 

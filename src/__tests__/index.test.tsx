@@ -50,6 +50,7 @@ jest.mock('react-native', () => {
     dispatchResume: jest.fn(),
     dispatchAppEnrolled: jest.fn(),
     dispatchInstallId: jest.fn(),
+    dispatchEnrolledApps: jest.fn(),
     dispatchRevokeApp: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
     startStorageEventStream: jest.fn(async () => undefined),
@@ -97,6 +98,8 @@ import {
   dispatchApproveRequest,
   dispatchAppEnrolled,
   dispatchInstallId,
+  dispatchEnrolledApps,
+  dispatchLabelHolder,
   dispatchPending,
   dispatchRefusal,
   dispatchRevokeApp,
@@ -134,6 +137,7 @@ const native = NativeModules.Pubky as {
   dispatchResume: jest.Mock;
   dispatchAppEnrolled: jest.Mock;
   dispatchInstallId: jest.Mock;
+  dispatchEnrolledApps: jest.Mock;
   dispatchRevokeApp: jest.Mock;
   removeEventListener: jest.Mock;
   startStorageEventStream: jest.Mock;
@@ -614,6 +618,30 @@ it('returns the signer ID of this install, or none before the first approval', a
   expect(saved.isOk() && saved.value).toBe('ab'.repeat(16));
   expect(none.isOk()).toBe(true);
   expect(none.isOk() && none.value).toBeUndefined();
+});
+
+it('lists the enrolled apps and names the one that holds a shop label', async () => {
+  native.dispatchEnrolledApps.mockResolvedValueOnce(['shop.example']);
+
+  const enrolled = await dispatchEnrolledApps('pk', '/store', 'key');
+
+  expect(native.dispatchEnrolledApps).toHaveBeenCalledWith(
+    'pk',
+    '/store',
+    'key'
+  );
+  expect(enrolled.isOk() && enrolled.value).toEqual(['shop.example']);
+
+  const taken = (holder: string) => ({
+    message: `dispatch-refused/label-taken: ${holder}`,
+  });
+  expect(dispatchRefusal(taken('shop.example'))).toBe('label-taken');
+  expect(dispatchLabelHolder(taken('shop.example'))).toBe('shop.example');
+  expect(dispatchRefusal(taken(''))).toBe('label-taken');
+  expect(dispatchLabelHolder(taken(''))).toBeUndefined();
+  expect(
+    dispatchLabelHolder({ message: 'dispatch-refused/request: x' })
+  ).toBeUndefined();
 });
 
 it('bridges Dispatch app revocation and reads refusal codes', async () => {

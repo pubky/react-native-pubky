@@ -277,6 +277,16 @@ class Pubky: RCTEventEmitter {
         }
     }
 
+    @objc(dispatchEnrolledApps:storeDir:storeKey:withResolver:withRejecter:)
+    func dispatchEnrolledApps(_ publicKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
+                resolve(try react_native_pubky.dispatchEnrolledApps(publicKey: publicKey, storeDir: storeDir, storeKey: storeKey))
+            } catch { PubkyBridge.reject(error, operation: "dispatchEnrolledApps", reject: reject) }
+        }
+    }
+
     @objc(dispatchAppEnrolled:publicKey:storeDir:storeKey:withResolver:withRejecter:)
     func dispatchAppEnrolled(_ clientId: String, publicKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
