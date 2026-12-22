@@ -449,6 +449,16 @@ int8_t uniffi_pubkycore_fn_func_dispatch_app_enrolled(RustBuffer client_id, Rust
 void uniffi_pubkycore_fn_func_dispatch_approve_request(RustBuffer auth_url, RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustBuffer review, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_ENROLLED_APPS
+#define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_ENROLLED_APPS
+RustBuffer uniffi_pubkycore_fn_func_dispatch_enrolled_apps(RustBuffer public_key, RustBuffer store_dir, RustBuffer store_key, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_INSTALL_ID
+#define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_INSTALL_ID
+RustBuffer uniffi_pubkycore_fn_func_dispatch_install_id(RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_RESUME
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_RESUME
 uint32_t uniffi_pubkycore_fn_func_dispatch_resume(RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustCallStatus *_Nonnull out_status
@@ -1118,6 +1128,18 @@ uint16_t uniffi_pubkycore_checksum_func_dispatch_app_enrolled(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_APPROVE_REQUEST
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_APPROVE_REQUEST
 uint16_t uniffi_pubkycore_checksum_func_dispatch_approve_request(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_ENROLLED_APPS
+#define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_ENROLLED_APPS
+uint16_t uniffi_pubkycore_checksum_func_dispatch_enrolled_apps(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_INSTALL_ID
+#define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_INSTALL_ID
+uint16_t uniffi_pubkycore_checksum_func_dispatch_install_id(void
     
 );
 #endif
