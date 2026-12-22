@@ -580,6 +580,8 @@ if (isDispatchEnrollmentUrl(authUrl)) {
   // with no store yet.
   const review = await dispatchReviewRequest(authUrl, publicKey, storeDir, storeKey);
   if (review.isErr()) throw review.error; // show why, approve nothing
+  // Approved before, and the answer is sent: nothing to confirm, back to the app.
+  if (review.value.approvalSent) return;
   // Show review.value (permissions, keyed scopes, grant paths, the Homeserver capabilities,
   // Dispatch, and whether it renews the app's access) and wait for the user.
   if (!(await userConfirms(review.value))) return;
@@ -642,13 +644,17 @@ if (enrolled.isOk() && enrolled.value) {
   a new phone, a second device) can't approve or revoke enrollments yet: approval is refused
   with `first-account-present`. Once another app or device took over, this one is refused with
   `other-signer`.
+- After `first-enrollment-held` the user can approve again. `first-enrollment-expired`,
+  `first-enrollment-changed`, `first-account-present` and `other-signer` don't clear up on this
+  device yet: say so instead of offering the approval again.
 - A shop's label belongs to one app. A request for a label that another connected app holds is
   refused with `label-taken`, and `dispatchLabelHolder(error)` names that app: the user
   disconnects it first. It may never have used its approval, and `listGrants` doesn't show it
   then. `dispatchEnrolledApps(publicKey, storeDir, storeKey)` does.
 - After each approval, save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only
-  secure storage, beside `storeKey`. If the store gets lost, an identity whose Dispatch names
-  this ID was managed by this install.
+  secure storage, beside `storeKey`. If the store gets lost, an identity whose `identity.json`
+  names this ID was managed by this install. The ID is 16 bytes in hex, `signer` in the file is
+  base64url without padding: compare the bytes.
 
 ### <a name="createRecoveryFile"></a>createRecoveryFile
 

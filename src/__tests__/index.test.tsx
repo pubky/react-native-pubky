@@ -244,6 +244,7 @@ it('bridges Dispatch enrollment review and resume', async () => {
     enrolled: false,
     renews: false,
     renewsCertificate: null,
+    approvalSent: false,
   };
   native.dispatchReviewRequest.mockResolvedValueOnce(JSON.stringify(review));
   native.dispatchResume.mockResolvedValueOnce(2);
@@ -678,6 +679,15 @@ it('bridges Dispatch app revocation and reads refusal codes', async () => {
   expect(
     dispatchRefusal({ message: 'dispatch-refused/other-signer: signer' })
   ).toBe('other-signer');
+  for (const code of [
+    'first-enrollment-held',
+    'first-enrollment-expired',
+    'first-enrollment-changed',
+  ]) {
+    expect(
+      dispatchRefusal({ message: `dispatch-refused/${code}: signer` })
+    ).toBe(code);
+  }
   expect(dispatchRefusal({ message: 'dispatch-refused/new-thing: x' })).toBe(
     undefined
   );

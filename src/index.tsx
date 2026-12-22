@@ -585,6 +585,11 @@ export interface DispatchEnrollmentReview {
    * replaced it, an automatic renewal included, so the user confirms a fresh review.
    */
   renewsCertificate: string | null;
+  /**
+   * Whether this request was approved already and its answer sent, so there is nothing to
+   * confirm: send the user back to the app.
+   */
+  approvalSent: boolean;
 }
 
 /**
@@ -624,7 +629,12 @@ export type DispatchRefusal =
   | 'link'
   | 'origin'
   | 'request'
+  /** The Dispatch refused the first enrollment. Approving again tries it once more. */
   | 'first-enrollment-held'
+  /** The first enrollment expired before the Dispatch took it. This device can't redo it yet. */
+  | 'first-enrollment-expired'
+  /** The identity's Dispatch account changed meanwhile, most likely by another app or device. */
+  | 'first-enrollment-changed'
   /**
    * The identity already has a Dispatch account this device's signer doesn't hold (a reinstall,
    * a new phone or a second device). This device can't approve or revoke for it yet.
@@ -688,6 +698,8 @@ export function dispatchRefusal(error: {
     'origin',
     'request',
     'first-enrollment-held',
+    'first-enrollment-expired',
+    'first-enrollment-changed',
     'first-account-present',
     'other-signer',
     'label-taken',
@@ -757,7 +769,8 @@ export async function dispatchApproveRequest(
 
 /**
  * Finish approvals and revocations a failure interrupted, and run the Dispatch signer's
- * periodic work. Returns how many approvals it delivered. Call it at start and from time to time.
+ * periodic work. Returns how many approvals this call sent, not those an earlier one did. Call it
+ * at start and from time to time.
  */
 export async function dispatchResume(
   secretKey: string,
@@ -772,8 +785,9 @@ export async function dispatchResume(
 /**
  * The ID of this install's signer for the identity of `secretKey` (hex), or `undefined` before its
  * first approval. Keep it in device-only secure storage, beside `storeKey`, and read it again after
- * each approval: if the store gets lost, an identity whose Dispatch names this ID was managed by
- * this install. Sends nothing.
+ * each approval: if the store gets lost, an identity whose `identity.json` names this ID was managed
+ * by this install. It is 16 bytes in hex, and `signer` in that file is base64url without padding:
+ * compare the bytes. Sends nothing.
  */
 export async function dispatchInstallId(
   secretKey: string,
