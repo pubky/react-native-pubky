@@ -451,15 +451,15 @@ class PubkyModule(reactContext: ReactApplicationContext) :
         }
 
     @ReactMethod
-    fun dispatchRestore(secretKey: String, storeDir: String, storeKey: String, remembered: String?, promise: Promise) =
+    fun dispatchRestore(secretKey: String, storeDir: String, storeKey: String, remembered: String?, confirmed: String?, promise: Promise) =
         runBinding("dispatchRestore", promise) {
-            uniffi.pubkycore.dispatchRestore(secretKey, storeDir, storeKey, remembered)
+            uniffi.pubkycore.dispatchRestore(secretKey, storeDir, storeKey, remembered, confirmed)
         }
 
     @ReactMethod
-    fun dispatchTakeOverSigning(secretKey: String, storeDir: String, storeKey: String, promise: Promise) =
+    fun dispatchTakeOverSigning(secretKey: String, storeDir: String, storeKey: String, confirmed: String?, promise: Promise) =
         runBinding("dispatchTakeOverSigning", promise) {
-            uniffi.pubkycore.dispatchTakeOverSigning(secretKey, storeDir, storeKey)
+            uniffi.pubkycore.dispatchTakeOverSigning(secretKey, storeDir, storeKey, confirmed)
         }
 
     @ReactMethod

@@ -815,32 +815,62 @@ export async function dispatchInstallId(
   );
 }
 
-/** What `dispatchRestore` or `dispatchTakeOverSigning` found or did. */
-export interface DispatchRestored {
-  /**
-   * `none`: the identity has no Dispatch account. `other`: another app or device signs for it, and
-   * nothing was done. `signing`: this install signs for it.
-   */
-  state: 'none' | 'other' | 'signing';
-  /**
-   * The client IDs of the apps that still have a Homeserver grant and lost their Dispatch
-   * enrollment: the user connects them again.
-   */
-  reconnect: string[];
-}
+/** What `dispatchTakeOverSigning` found or did. */
+export type DispatchTakenOver =
+  | {
+      /**
+       * `signing`: this install signs for the identity. `none`: the identity has no Dispatch account,
+       * or one that only the next approval sets up.
+       */
+      state: 'signing' | 'none';
+      /**
+       * The client IDs of the apps that lost their Dispatch enrollment because the signer's backup
+       * couldn't be used, until the user connects them again.
+       */
+      reconnect: string[];
+    }
+  | {
+      /**
+       * Nothing was changed yet: the signer's backup can't be used, and going on disconnects apps
+       * from the Dispatch. Ask the user first.
+       */
+      state: 'confirm';
+      reconnect: string[];
+      /**
+       * The client IDs of those apps. An app without an active Homeserver grant can't be named, so
+       * the list may be too short, or empty.
+       */
+      lost: string[];
+      /**
+       * Pass it as `confirmed` once the user agreed to lose these apps. If something changed
+       * meanwhile, the answer is `confirm` again.
+       */
+      survey: string;
+    };
+
+/** What `dispatchRestore` found or did. */
+export type DispatchRestored =
+  | DispatchTakenOver
+  /** Another app or device signs for the identity, and nothing was done. */
+  | { state: 'other'; reconnect: string[] };
 
 /**
  * Have this install sign for the identity of `secretKey` again after its signer records were lost,
  * for example by a reinstall. Call it as part of the user's own action, which confirms it: restoring
  * the identity, or signing in with it. It restores only when the identity's Dispatch names
- * `remembered`, the ID `dispatchInstallId` gave before, or this install. After an error or an
- * interruption, call it again: it finishes what it started.
+ * `remembered`, the ID `dispatchInstallId` gave before, or this install. `storeKey` must not be
+ * empty here: after a reinstall, generate a new one first. `confirmed` is the `survey` of a
+ * `confirm` answer the user agreed to.
+ *
+ * After `signing`, save `dispatchInstallId` again: a new install has a new ID. After an
+ * interruption or a `dispatchPending` error, call it again: it finishes what it started.
  */
 export async function dispatchRestore(
   secretKey: string,
   storeDir: string,
   storeKey: string,
-  remembered: string | undefined
+  remembered: string | undefined,
+  confirmed?: string
 ): Promise<Result<DispatchRestored>> {
   return typedResult('dispatchRestore', async () =>
     parseNativeJson<DispatchRestored>(
@@ -848,7 +878,8 @@ export async function dispatchRestore(
         secretKey,
         storeDir,
         storeKey,
-        remembered ?? null
+        remembered ?? null,
+        confirmed ?? null
       )
     )
   );
@@ -862,11 +893,17 @@ export async function dispatchRestore(
 export async function dispatchTakeOverSigning(
   secretKey: string,
   storeDir: string,
-  storeKey: string
-): Promise<Result<DispatchRestored>> {
+  storeKey: string,
+  confirmed?: string
+): Promise<Result<DispatchTakenOver>> {
   return typedResult('dispatchTakeOverSigning', async () =>
-    parseNativeJson<DispatchRestored>(
-      await Pubky.dispatchTakeOverSigning(secretKey, storeDir, storeKey)
+    parseNativeJson<DispatchTakenOver>(
+      await Pubky.dispatchTakeOverSigning(
+        secretKey,
+        storeDir,
+        storeKey,
+        confirmed ?? null
+      )
     )
   );
 }

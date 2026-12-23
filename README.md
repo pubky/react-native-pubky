@@ -662,13 +662,25 @@ if (enrolled.isOk() && enrolled.value) {
   `other-signer`: the Dispatch names another install then.
 - `dispatchRestore(secretKey, storeDir, storeKey, rememberedId)` sets the signer up again after its
   store got lost, when the identity's Dispatch names the remembered ID. Otherwise it returns `other`
-  and changes nothing. The connected apps stay connected. Only when the signer's backup can't be
-  used, `reconnect` has the client IDs of the apps the user must connect again. After an error or an
-  interruption, call it again.
+  and changes nothing. The connected apps stay connected as long as the signer's backup can be used.
+- `confirm` means that the backup can't be used, that going on disconnects apps, and that nothing
+  was changed yet. Ask the user as shown below. Afterwards `reconnect` has the client IDs of the
+  apps the user must connect again. An app without an active Homeserver grant is in neither list.
 - `dispatchTakeOverSigning(secretKey, storeDir, storeKey)` has this device sign for the identity
   instead of the app or device that does now, and is otherwise like `dispatchRestore`. Call it only
   when the user asks for it: the other one stops, and two installs that take over by themselves
   would do so in turns forever.
+
+```js
+// After the user asked this device to manage the identity. dispatchRestore asks the same way.
+let taken = await dispatchTakeOverSigning(secretKey, storeDir, storeKey);
+while (taken.isOk() && taken.value.state === 'confirm') {
+  // `lost` can be empty although apps are lost: ask then too, without names.
+  if (!(await userAcceptsLosing(taken.value.lost))) return;
+  // Asks again if the account or the apps changed meanwhile.
+  taken = await dispatchTakeOverSigning(secretKey, storeDir, storeKey, taken.value.survey);
+}
+```
 
 ### <a name="createRecoveryFile"></a>createRecoveryFile
 

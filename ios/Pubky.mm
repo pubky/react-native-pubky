@@ -125,12 +125,14 @@ RCT_EXTERN_METHOD(dispatchRestore:(NSString *)secretKey
                   storeDir:(NSString *)storeDir
                   storeKey:(NSString *)storeKey
                   remembered:(NSString *)remembered
+                  confirmed:(NSString *)confirmed
                   withResolver:(RCTPromiseResolveBlock)resolve
                   withRejecter:(RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(dispatchTakeOverSigning:(NSString *)secretKey
                   storeDir:(NSString *)storeDir
                   storeKey:(NSString *)storeKey
+                  confirmed:(NSString *)confirmed
                   withResolver:(RCTPromiseResolveBlock)resolve
                   withRejecter:(RCTPromiseRejectBlock)reject)
 

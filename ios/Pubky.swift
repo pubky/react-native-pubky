@@ -277,22 +277,22 @@ class Pubky: RCTEventEmitter {
         }
     }
 
-    @objc(dispatchRestore:storeDir:storeKey:remembered:withResolver:withRejecter:)
-    func dispatchRestore(_ secretKey: String, storeDir: String, storeKey: String, remembered: String?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    @objc(dispatchRestore:storeDir:storeKey:remembered:confirmed:withResolver:withRejecter:)
+    func dispatchRestore(_ secretKey: String, storeDir: String, storeKey: String, remembered: String?, confirmed: String?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
             do {
                 try PubkyBridge.excludeFromBackup(storeDir)
-                resolve(try react_native_pubky.dispatchRestore(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey, remembered: remembered))
+                resolve(try react_native_pubky.dispatchRestore(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey, remembered: remembered, confirmed: confirmed))
             } catch { PubkyBridge.reject(error, operation: "dispatchRestore", reject: reject) }
         }
     }
 
-    @objc(dispatchTakeOverSigning:storeDir:storeKey:withResolver:withRejecter:)
-    func dispatchTakeOverSigning(_ secretKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    @objc(dispatchTakeOverSigning:storeDir:storeKey:confirmed:withResolver:withRejecter:)
+    func dispatchTakeOverSigning(_ secretKey: String, storeDir: String, storeKey: String, confirmed: String?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
             do {
                 try PubkyBridge.excludeFromBackup(storeDir)
-                resolve(try react_native_pubky.dispatchTakeOverSigning(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey))
+                resolve(try react_native_pubky.dispatchTakeOverSigning(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey, confirmed: confirmed))
             } catch { PubkyBridge.reject(error, operation: "dispatchTakeOverSigning", reject: reject) }
         }
     }
