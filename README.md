@@ -625,6 +625,11 @@ Homeserver grant does not authorize revoking every enrollment with that name.
 An app that asks to renew its access under a new client ID stays the same app at the
 Dispatch. Once the user approved that, revoking either ID disconnects the app under
 both, also while the renewal is still pending. Say so before asking for confirmation.
+After a restore or take-over on a new store, that is so until the app's certificate is
+renewed by itself, half a year after the approval. From then on a restored device knows
+the app by the older ID alone, as long as that one still has a grant: `dispatchAppEnrolled`
+answers `false` for the newer ID, and the app stays enrolled when only that one is revoked.
+`dispatchEnrolledApps` still lists it under the older ID, and revoking that disconnects it.
 
 ```js
 // Only when the confirmed scope includes those Dispatch enrollments.
