@@ -39,5 +39,9 @@ jobs:
       - name: Build package
         run: yarn bob build
 
+      # An app that installs from a commit gets lib/ as it is there.
+      - name: Check that the committed lib/ is up to date
+        run: git add --intent-to-add lib && git diff --exit-code -- lib
+
       - name: Verify Android page size
         run: yarn verify:android-page-size
