@@ -653,7 +653,8 @@ if (enrolled.isOk() && enrolled.value) {
 - A shop's label belongs to one app. A request for a label that another connected app holds is
   refused with `label-taken`, and `dispatchLabelHolder(error)` names that app: the user
   disconnects it first. It may never have used its approval, and `listGrants` doesn't show it
-  then. `dispatchEnrolledApps(publicKey, storeDir, storeKey)` does.
+  then. `dispatchEnrolledApps(publicKey, storeDir, storeKey)` does. Until the Dispatch took that
+  revocation, a request for the label is kept and answered with the pending code `retry`.
 - After each approval, save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only
   secure storage, beside `storeKey`. If the store gets lost, an identity whose `identity.json`
   names this ID was managed by this install. The ID is 16 bytes in hex, `signer` in the file is

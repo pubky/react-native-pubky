@@ -461,7 +461,7 @@ RustBuffer uniffi_pubkycore_fn_func_dispatch_install_id(RustBuffer secret_key, R
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_RESTORE
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_RESTORE
-RustBuffer uniffi_pubkycore_fn_func_dispatch_restore(RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustBuffer remembered, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_pubkycore_fn_func_dispatch_restore(RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustBuffer remembered, RustBuffer confirmed, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_RESUME
@@ -481,7 +481,7 @@ int8_t uniffi_pubkycore_fn_func_dispatch_revoke_app(RustBuffer client_id, RustBu
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_TAKE_OVER_SIGNING
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_TAKE_OVER_SIGNING
-RustBuffer uniffi_pubkycore_fn_func_dispatch_take_over_signing(RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_pubkycore_fn_func_dispatch_take_over_signing(RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustBuffer confirmed, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_GENERATE_MNEMONIC_PHRASE

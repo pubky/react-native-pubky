@@ -3721,6 +3721,9 @@ public func deriveGrantEncryptionKey(sessionSecret: String, path: String)throws 
  * Whether an approval on this device enrolled the app `client_id` for the identity
  * `public_key` (z-base-32), so revoking its access should also revoke the enrollment with
  * [`dispatch_revoke_app`]. Needs no secret key. An empty `store_key` means no store yet.
+ *
+ * While a restore or take-over is unfinished, the apps it brings aren't known yet, and the answer
+ * is `true` for every app: [`dispatch_revoke_app`] finds out.
  */
 public func dispatchAppEnrolled(clientId: String, publicKey: String, storeDir: String, storeKey: String)throws  -> Bool  {
     return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
@@ -3758,7 +3761,8 @@ public func dispatchApproveRequest(authUrl: String, secretKey: String, storeDir:
  * The client IDs of the apps that approvals on this device enrolled for the identity
  * `public_key` (z-base-32). They include an app that never used its approval, which the
  * Homeserver doesn't list: [`dispatch_revoke_app`] disconnects it too. One whose revocation is
- * under way isn't listed. Needs no secret key. An empty `store_key` means no store yet.
+ * under way isn't listed, nor is one whose approval isn't signed yet. Needs no secret key. An
+ * empty `store_key` means no store yet.
  */
 public func dispatchEnrolledApps(publicKey: String, storeDir: String, storeKey: String)throws  -> [String]  {
     return try  FfiConverterSequenceString.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
@@ -3774,7 +3778,9 @@ public func dispatchEnrolledApps(publicKey: String, storeDir: String, storeKey: 
  * first approval. Keep it in device-only secure storage beside `store_key`: if the records in
  * `store_dir` get lost, an `identity.json` that names it says that this install was the signer.
  * The ID is 16 bytes in lowercase hex, while `signer` in `identity.json` is base64url without
- * padding: decode both and compare the bytes. Read it again after each approval. Sends nothing.
+ * padding: decode both and compare the bytes. Read it again after each approval, and after
+ * [`dispatch_restore`] or [`dispatch_take_over_signing`] answered `signing`: a new install has a
+ * new ID. Sends nothing.
  */
 public func dispatchInstallId(secretKey: String, storeDir: String, storeKey: String)throws  -> String?  {
     return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
@@ -3793,23 +3799,36 @@ public func dispatchInstallId(secretKey: String, storeDir: String, storeKey: Str
  * It restores only when the newest `identity.json` names `remembered`, the ID that
  * [`dispatch_install_id`] gave before, or this install. The signer's backup is used. Only when that
  * is missing, unreadable or still stale at a second try does it go on with the identity key alone.
+ * That can revoke connected apps, and then it asks first.
  *
  * Returns JSON:
- * - `state`: `signing`, `other` when another install signs for the identity and nothing was done,
- * or `none` when the identity has no Dispatch account;
- * - `reconnect`: the client IDs of the apps that still have a Homeserver grant and no Dispatch
- * enrollment any more, so the user connects them again.
+ * - `state`: `signing`; `confirm` when going on would revoke apps and nothing was done yet;
+ * `other` when another install signs for the identity and nothing was done; or `none` when the
+ * identity has no Dispatch account, or one that only the next approval sets up;
+ * - `reconnect`: the client IDs of the apps that a restore with the identity key alone revoked,
+ * until the user connects them again;
+ * - with `confirm`, `lost`: the client IDs of the apps that would be revoked, and `survey`: pass it
+ * as `confirmed` once the user accepted that. It is good for exactly what was shown: if the
+ * account or `lost` changed since, the answer is `confirm` again, with what would be lost now.
  *
- * After an error or an interruption, call it again: it finishes what it started. A version it
- * signed before that, [`dispatch_resume`] delivers too.
+ * An app is known by its active Homeserver grant. One without a grant is revoked all the same, but
+ * `lost` and `reconnect` can't name it: both can be shorter than what is lost, or empty. One that
+ * stays connected without a grant isn't in [`dispatch_enrolled_apps`] yet, and
+ * [`dispatch_revoke_app`] doesn't find it.
+ *
+ * After an error or an interruption, call it again: it finishes what it started. So does the next
+ * [`dispatch_resume`], approval or [`dispatch_revoke_app`], once the signer's records have it;
+ * `reconnect` then comes with the next call of this one. After `signing`, read
+ * [`dispatch_install_id`] again.
  */
-public func dispatchRestore(secretKey: String, storeDir: String, storeKey: String, remembered: String?)throws  -> String  {
+public func dispatchRestore(secretKey: String, storeDir: String, storeKey: String, remembered: String?, confirmed: String? = nil)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
     uniffi_pubkycore_fn_func_dispatch_restore(
         FfiConverterString.lower(secretKey),
         FfiConverterString.lower(storeDir),
         FfiConverterString.lower(storeKey),
-        FfiConverterOptionString.lower(remembered),$0
+        FfiConverterOptionString.lower(remembered),
+        FfiConverterOptionString.lower(confirmed),$0
     )
 })
 }
@@ -3818,6 +3837,11 @@ public func dispatchRestore(secretKey: String, storeDir: String, storeKey: Strin
  * signer's periodic work (signer host guide 2.14, 3.1, 3.2). Returns how many approvals it
  * delivered. Call it at each start and from time to time. An empty `store_key` means no store
  * yet: nothing to do, and nothing is created.
+ *
+ * An interrupted [`dispatch_restore`] or [`dispatch_take_over_signing`] is finished first. For an
+ * identity with a [`dispatch_install_id`], success also says that this install signs for it: while
+ * another one does, the answer is [`REFUSED_OTHER_SIGNER`]. When the approval that should enroll
+ * the identity ended before that, success only says that nothing is left to do until the next one.
  */
 public func dispatchResume(secretKey: String, storeDir: String, storeKey: String)throws  -> UInt32  {
     return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
@@ -3850,6 +3874,9 @@ public func dispatchReviewRequest(authUrl: String, publicKey: String, storeDir: 
  * whether there was one. A revocation cut short goes on at [`dispatch_resume`]. So does one
  * refused with [`REFUSED_OTHER_SIGNER`], should this install sign for the identity again: until
  * then the app stays enrolled, and the user revokes it where the identity is managed.
+ *
+ * Revoke the app's Homeserver grants only after a result or a `dispatch-pending` error. After any
+ * other error nothing may be kept, and an unfinished restore needs the grants to know the app.
  */
 public func dispatchRevokeApp(clientId: String, secretKey: String, storeDir: String, storeKey: String)throws  -> Bool  {
     return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
@@ -3863,19 +3890,20 @@ public func dispatchRevokeApp(clientId: String, secretKey: String, storeDir: Str
 }
 /**
  * Take the identity of `secret_key` over from the app or device that signs for it now. That one
- * stops signing, and the apps the user connected stay connected. Call it only as the user's own
- * action, which confirms it.
+ * stops signing, and the apps the user connected stay connected, unless the answer is `confirm`.
+ * Call it only as the user's own action, which confirms it.
  *
  * Also the way on after `other-signer`, `first-account-present` and `first-enrollment-changed`.
  * It goes on, answers and is called again like [`dispatch_restore`], except that `state` is never
  * `other`.
  */
-public func dispatchTakeOverSigning(secretKey: String, storeDir: String, storeKey: String)throws  -> String  {
+public func dispatchTakeOverSigning(secretKey: String, storeDir: String, storeKey: String, confirmed: String? = nil)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
     uniffi_pubkycore_fn_func_dispatch_take_over_signing(
         FfiConverterString.lower(secretKey),
         FfiConverterString.lower(storeDir),
-        FfiConverterString.lower(storeKey),$0
+        FfiConverterString.lower(storeKey),
+        FfiConverterOptionString.lower(confirmed),$0
     )
 })
 }
@@ -4397,31 +4425,31 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pubkycore_checksum_func_derive_grant_encryption_key() != 46496) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pubkycore_checksum_func_dispatch_app_enrolled() != 49558) {
+    if (uniffi_pubkycore_checksum_func_dispatch_app_enrolled() != 21008) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pubkycore_checksum_func_dispatch_approve_request() != 50269) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pubkycore_checksum_func_dispatch_enrolled_apps() != 50975) {
+    if (uniffi_pubkycore_checksum_func_dispatch_enrolled_apps() != 22111) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pubkycore_checksum_func_dispatch_install_id() != 52478) {
+    if (uniffi_pubkycore_checksum_func_dispatch_install_id() != 41597) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pubkycore_checksum_func_dispatch_restore() != 47876) {
+    if (uniffi_pubkycore_checksum_func_dispatch_restore() != 44749) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pubkycore_checksum_func_dispatch_resume() != 46676) {
+    if (uniffi_pubkycore_checksum_func_dispatch_resume() != 24852) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pubkycore_checksum_func_dispatch_review_request() != 25917) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pubkycore_checksum_func_dispatch_revoke_app() != 33718) {
+    if (uniffi_pubkycore_checksum_func_dispatch_revoke_app() != 20355) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pubkycore_checksum_func_dispatch_take_over_signing() != 17006) {
+    if (uniffi_pubkycore_checksum_func_dispatch_take_over_signing() != 5412) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pubkycore_checksum_func_generate_mnemonic_phrase() != 38398) {
