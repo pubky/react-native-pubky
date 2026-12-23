@@ -742,7 +742,7 @@ if (enrolled.value) {
   same call. A revocation can have reached the Dispatch already. It stays kept, and `dispatchResume`
   finishes it after the update.
 - Revoke an app's Homeserver grants only after `dispatchRevokeApp` returned a result or a
-  `dispatchPending` error. After any other error the app is still enrolled: let the user try again.
+  `dispatchPending` error. After any other error the app can still be enrolled: let the user try again.
   After `other-signer` that can't help on this device: the user revokes the app on the device or in
   the app that manages the identity.
   While a restore or take-over is unfinished, or an app is listed as `dispatch-app:<App ID>`, only

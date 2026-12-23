@@ -987,7 +987,7 @@ export async function dispatchAppEnrolled(
  * The decision is kept from the start: the app's App IDs are never approved again, even when
  * this fails. A failure with `dispatchPending` keeps the revocation, and `dispatchResume`
  * finishes it later without telling which app; go on revoking the app's Homeserver access
- * then, since its enrollment is on its way out. After any other error the app is still enrolled:
+ * then, since its enrollment is on its way out. After any other error the app can still be enrolled:
  * leave its Homeserver grants alone, and let the user try again. After `other-signer` that can't
  * help on this device: the user revokes the app where the identity is managed.
  */
