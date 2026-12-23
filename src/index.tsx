@@ -656,7 +656,13 @@ export type DispatchRefusal =
    * the Dispatch needs a newer signer. Don't repeat the call by yourself. The user can try again
    * later, as a Dispatch that fails for a moment can give the same answer.
    */
-  | 'restore';
+  | 'restore'
+  /**
+   * The store in `storeDir` can't be read with `storeKey`: it was made with another key, or it is
+   * damaged. It stays so. Go on with an empty folder and a new key, and call `dispatchRestore`.
+   * An error without a code can clear up, as when the folder can't be reached.
+   */
+  | 'store';
 
 /**
  * A saved Dispatch operation is still pending. For `unconfirmed` the grant may
@@ -712,6 +718,7 @@ export function dispatchRefusal(error: {
     'other-signer',
     'label-taken',
     'restore',
+    'store',
   ];
   return known.find((refusal) => refusal === code);
 }

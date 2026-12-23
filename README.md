@@ -698,6 +698,10 @@ if (enrolled.value) {
 - Don't repeat it by yourself after another error. The refusal `restore` means that the
   signer's records are damaged or that the Dispatch needs a newer signer. A Dispatch that fails for
   a moment can give the same answer, so let the user try again later.
+- The refusal `store` can come from every call that opens the store: it was made with another key or
+  is damaged, and it stays so. Go on with an empty folder and a new `storeKey`, and call
+  `dispatchRestore` with the saved ID. An error without a code can clear up, as when the folder can't
+  be reached.
 - Revoke an app's Homeserver grants only after `dispatchRevokeApp` returned a result or a
   `dispatchPending` error. After any other error the app is still enrolled: let the user try again.
   After `other-signer` that can't help on this device: the user revokes the app on the device or in

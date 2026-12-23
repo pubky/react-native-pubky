@@ -631,11 +631,13 @@ it('restores the signer this install was and names the apps to connect again', a
   native.dispatchRestore
     .mockResolvedValueOnce('{"state":"other","reconnect":[]}')
     .mockResolvedValueOnce('{"state":"signing","reconnect":["to.bitkit"]}')
-    .mockRejectedValueOnce(new Error('dispatch-refused/restore: records'));
+    .mockRejectedValueOnce(new Error('dispatch-refused/restore: records'))
+    .mockRejectedValueOnce(new Error('dispatch-refused/store: wrong key'));
 
   const other = await dispatchRestore('secret', '/store', 'key', undefined);
   const restored = await dispatchRestore('secret', '/store', 'key', 'id');
   const failed = await dispatchRestore('secret', '/store', 'key', 'id');
+  const closed = await dispatchRestore('secret', '/store', 'key', 'id');
 
   expect(native.dispatchRestore.mock.calls.slice(0, 2)).toEqual([
     ['secret', '/store', 'key', null, null],
@@ -650,6 +652,7 @@ it('restores the signer this install was and names the apps to connect again', a
     reconnect: ['to.bitkit'],
   });
   expect(failed.isErr() && dispatchRefusal(failed.error)).toBe('restore');
+  expect(closed.isErr() && dispatchRefusal(closed.error)).toBe('store');
 });
 
 it('takes signing over and names the apps to connect again', async () => {
