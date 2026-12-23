@@ -730,8 +730,9 @@ export function dispatchRefusal(error: {
 export function dispatchLabelHolder(error: {
   message: string;
 }): string | undefined {
+  // An app chooses its client ID, line breaks included.
   return (
-    /^dispatch-refused\/label-taken: (.+)$/.exec(error.message)?.[1] ??
+    /^dispatch-refused\/label-taken: ([^]+)$/.exec(error.message)?.[1] ??
     undefined
   );
 }

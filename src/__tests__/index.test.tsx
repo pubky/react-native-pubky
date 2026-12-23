@@ -293,6 +293,26 @@ it('bridges Dispatch enrollment review and resume', async () => {
     JSON.parse(native.dispatchApproveRequest.mock.calls.at(-1)[4])
   ).toMatchObject({ renews: true, renewsCertificate: 'ab' });
   expect(approved.isOk()).toBe(true);
+  // The grant may have arrived: the host must not take this for a plain failure.
+  native.dispatchApproveRequest.mockRejectedValueOnce(
+    new Error(
+      JSON.stringify({
+        kind: 'state',
+        operation: 'dispatchApproveRequest',
+        message: 'dispatch-pending/unconfirmed: check the app',
+      })
+    )
+  );
+  const unconfirmed = await dispatchApproveRequest(
+    url,
+    'secret',
+    '/store',
+    'key',
+    review
+  );
+  expect(unconfirmed.isErr() && dispatchPending(unconfirmed.error)).toBe(
+    'unconfirmed'
+  );
   const resumed = await dispatchResume('secret', '/store', 'key');
   expect(native.dispatchResume).toHaveBeenCalledWith('secret', '/store', 'key');
   expect(resumed.isOk() && resumed.value).toBe(2);
@@ -733,6 +753,8 @@ it('lists the enrolled apps and names the one that holds a shop label', async ()
   expect(dispatchLabelHolder(taken('dispatch-app:y1a'))).toBe(
     'dispatch-app:y1a'
   );
+  // An app chooses its client ID.
+  expect(dispatchLabelHolder(taken('shop\r\nexample'))).toBe('shop\r\nexample');
   expect(dispatchRefusal(taken(''))).toBe('label-taken');
   expect(dispatchLabelHolder(taken(''))).toBeUndefined();
   expect(
