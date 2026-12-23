@@ -50,6 +50,8 @@ jest.mock('react-native', () => {
     dispatchResume: jest.fn(),
     dispatchAppEnrolled: jest.fn(),
     dispatchInstallId: jest.fn(),
+    dispatchRestore: jest.fn(),
+    dispatchTakeOverSigning: jest.fn(),
     dispatchEnrolledApps: jest.fn(),
     dispatchRevokeApp: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
@@ -98,6 +100,8 @@ import {
   dispatchApproveRequest,
   dispatchAppEnrolled,
   dispatchInstallId,
+  dispatchRestore,
+  dispatchTakeOverSigning,
   dispatchEnrolledApps,
   dispatchLabelHolder,
   dispatchPending,
@@ -137,6 +141,8 @@ const native = NativeModules.Pubky as {
   dispatchResume: jest.Mock;
   dispatchAppEnrolled: jest.Mock;
   dispatchInstallId: jest.Mock;
+  dispatchRestore: jest.Mock;
+  dispatchTakeOverSigning: jest.Mock;
   dispatchEnrolledApps: jest.Mock;
   dispatchRevokeApp: jest.Mock;
   removeEventListener: jest.Mock;
@@ -639,6 +645,89 @@ it('returns the signer ID of this install, or none before the first approval', a
   expect(saved.isOk() && saved.value).toBe('ab'.repeat(16));
   expect(none.isOk()).toBe(true);
   expect(none.isOk() && none.value).toBeUndefined();
+});
+
+it('restores the signer this install was and names the apps to connect again', async () => {
+  native.dispatchRestore
+    .mockResolvedValueOnce('{"state":"other","reconnect":[]}')
+    .mockResolvedValueOnce('{"state":"signing","reconnect":["to.bitkit"]}')
+    .mockRejectedValueOnce(new Error('dispatch-refused/restore: records'));
+
+  const other = await dispatchRestore('secret', '/store', 'key', undefined);
+  const restored = await dispatchRestore('secret', '/store', 'key', 'id');
+  const failed = await dispatchRestore('secret', '/store', 'key', 'id');
+
+  expect(native.dispatchRestore.mock.calls.slice(0, 2)).toEqual([
+    ['secret', '/store', 'key', null, null],
+    ['secret', '/store', 'key', 'id', null],
+  ]);
+  expect(other.isOk() && other.value).toEqual({
+    state: 'other',
+    reconnect: [],
+  });
+  expect(restored.isOk() && restored.value).toEqual({
+    state: 'signing',
+    reconnect: ['to.bitkit'],
+  });
+  expect(failed.isErr() && dispatchRefusal(failed.error)).toBe('restore');
+});
+
+it('takes signing over and names the apps to connect again', async () => {
+  native.dispatchTakeOverSigning
+    .mockResolvedValueOnce('{"state":"signing","reconnect":["to.bitkit"]}')
+    .mockRejectedValueOnce(new Error('dispatch-pending/retry: offline'));
+
+  const taken = await dispatchTakeOverSigning('secret', '/store', 'key');
+  const failed = await dispatchTakeOverSigning('secret', '/store', 'key');
+
+  expect(native.dispatchTakeOverSigning.mock.calls[0]).toEqual([
+    'secret',
+    '/store',
+    'key',
+    null,
+  ]);
+  expect(taken.isOk() && taken.value).toEqual({
+    state: 'signing',
+    reconnect: ['to.bitkit'],
+  });
+  expect(failed.isErr() && dispatchPending(failed.error)).toBe('retry');
+});
+
+it('says which apps would be lost and passes the answer of the user on', async () => {
+  const question =
+    '{"state":"confirm","reconnect":[],"lost":["shop.example"],"survey":"c0de"}';
+  native.dispatchRestore.mockResolvedValueOnce(question);
+  native.dispatchTakeOverSigning.mockResolvedValueOnce(question);
+
+  const restore = await dispatchRestore('secret', '/store', 'key', 'id');
+  const takeOver = await dispatchTakeOverSigning('secret', '/store', 'key');
+
+  for (const asked of [restore, takeOver]) {
+    if (asked.isErr() || asked.value.state !== 'confirm') {
+      throw new Error('expected a question');
+    }
+    expect(asked.value.lost).toEqual(['shop.example']);
+    expect(asked.value.survey).toBe('c0de');
+  }
+
+  native.dispatchRestore.mockResolvedValueOnce('{}');
+  native.dispatchTakeOverSigning.mockResolvedValueOnce('{}');
+  await dispatchRestore('secret', '/store', 'key', 'id', 'c0de');
+  await dispatchTakeOverSigning('secret', '/store', 'key', 'c0de');
+
+  expect(native.dispatchRestore).toHaveBeenLastCalledWith(
+    'secret',
+    '/store',
+    'key',
+    'id',
+    'c0de'
+  );
+  expect(native.dispatchTakeOverSigning).toHaveBeenLastCalledWith(
+    'secret',
+    '/store',
+    'key',
+    'c0de'
+  );
 });
 
 it('lists the enrolled apps and names the one that holds a shop label', async () => {

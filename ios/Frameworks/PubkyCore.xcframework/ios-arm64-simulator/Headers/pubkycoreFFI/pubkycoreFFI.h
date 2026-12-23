@@ -459,6 +459,11 @@ RustBuffer uniffi_pubkycore_fn_func_dispatch_enrolled_apps(RustBuffer public_key
 RustBuffer uniffi_pubkycore_fn_func_dispatch_install_id(RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_RESTORE
+#define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_RESTORE
+RustBuffer uniffi_pubkycore_fn_func_dispatch_restore(RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustBuffer remembered, RustBuffer confirmed, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_RESUME
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_RESUME
 uint32_t uniffi_pubkycore_fn_func_dispatch_resume(RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustCallStatus *_Nonnull out_status
@@ -472,6 +477,11 @@ RustBuffer uniffi_pubkycore_fn_func_dispatch_review_request(RustBuffer auth_url,
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_REVOKE_APP
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_REVOKE_APP
 int8_t uniffi_pubkycore_fn_func_dispatch_revoke_app(RustBuffer client_id, RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_TAKE_OVER_SIGNING
+#define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_TAKE_OVER_SIGNING
+RustBuffer uniffi_pubkycore_fn_func_dispatch_take_over_signing(RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustBuffer confirmed, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_GENERATE_MNEMONIC_PHRASE
@@ -1143,6 +1153,12 @@ uint16_t uniffi_pubkycore_checksum_func_dispatch_install_id(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_RESTORE
+#define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_RESTORE
+uint16_t uniffi_pubkycore_checksum_func_dispatch_restore(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_RESUME
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_RESUME
 uint16_t uniffi_pubkycore_checksum_func_dispatch_resume(void
@@ -1158,6 +1174,12 @@ uint16_t uniffi_pubkycore_checksum_func_dispatch_review_request(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_REVOKE_APP
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_REVOKE_APP
 uint16_t uniffi_pubkycore_checksum_func_dispatch_revoke_app(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_TAKE_OVER_SIGNING
+#define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_CHECKSUM_FUNC_DISPATCH_TAKE_OVER_SIGNING
+uint16_t uniffi_pubkycore_checksum_func_dispatch_take_over_signing(void
     
 );
 #endif

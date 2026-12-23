@@ -568,6 +568,8 @@ import {
   dispatchApproveRequest,
   dispatchResume,
   dispatchInstallId,
+  dispatchRestore,
+  dispatchTakeOverSigning,
   dispatchEnrolledApps,
   dispatchAppEnrolled,
   dispatchRevokeApp,
@@ -644,21 +646,54 @@ if (enrolled.isOk() && enrolled.value) {
   clocks. A cutoff can include both. Changing the comparison to exclude that second
   can miss the old grant.
 - A device whose store is new while the identity already has a Dispatch account (a reinstall,
-  a new phone, a second device) can't approve or revoke enrollments yet: approval is refused
+  a new phone, a second device) can't approve or revoke enrollments: approval is refused
   with `first-account-present`. Once another app or device took over, this one is refused with
   `other-signer`.
-- After `first-enrollment-held` the user can approve again. `first-enrollment-expired`,
-  `first-enrollment-changed`, `first-account-present` and `other-signer` don't clear up on this
-  device yet: say so instead of offering the approval again.
+- After `first-enrollment-held` the user can approve again. `first-enrollment-expired` doesn't
+  clear up on this device yet, and `first-enrollment-changed`, `first-account-present` and
+  `other-signer` only through `dispatchRestore` or `dispatchTakeOverSigning`: say so instead of
+  offering the approval again.
 - A shop's label belongs to one app. A request for a label that another connected app holds is
   refused with `label-taken`, and `dispatchLabelHolder(error)` names that app: the user
   disconnects it first. It may never have used its approval, and `listGrants` doesn't show it
   then. `dispatchEnrolledApps(publicKey, storeDir, storeKey)` does. Until the Dispatch took that
   revocation, a request for the label is kept and answered with the pending code `retry`.
-- After each approval, save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only
-  secure storage, beside `storeKey`. If the store gets lost, an identity whose `identity.json`
-  names this ID was managed by this install. The ID is 16 bytes in hex, `signer` in the file is
-  base64url without padding: compare the bytes.
+- Save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only secure storage, beside
+  `storeKey`: after each approval, and each time `dispatchRestore` or `dispatchTakeOverSigning`
+  returned `signing`, because a new install has a new ID. If the store gets lost, an identity whose
+  `identity.json` names this ID was managed by this install. The ID is 16 bytes in hex, `signer` in
+  the file is base64url without padding: compare the bytes. Don't save it after
+  `first-account-present` or `other-signer`: the Dispatch names another install then.
+- `dispatchRestore(secretKey, storeDir, storeKey, rememberedId)` sets the signer up again after its
+  store got lost, when the identity's Dispatch names the remembered ID. Otherwise it returns `other`
+  and changes nothing. The connected apps stay connected as long as the signer's backup can be used.
+  It needs a store key: after a reinstall, generate a new one first, as for the first approval.
+- `confirm` means that the backup can't be used, that going on disconnects apps, and that nothing
+  was changed yet. Ask the user as shown below. Afterwards `reconnect` has the client IDs of the
+  apps the user must connect again. An app without an active Homeserver grant is in neither list.
+- `dispatchTakeOverSigning(secretKey, storeDir, storeKey)` has this device sign for the identity
+  instead of the app or device that does now, and is otherwise like `dispatchRestore`. Call it only
+  when the user asks for it: the other one stops, and two installs that take over by themselves
+  would do so in turns forever.
+- After an interruption or a `dispatchPending` error, make the same call again: it finishes what it
+  started. Don't repeat it by yourself after another error. The refusal `restore` means that the
+  signer's records are damaged or that the Dispatch needs a newer signer. A Dispatch that fails for
+  a moment can give the same answer, so let the user try again later.
+- Revoke an app's Homeserver grants only after `dispatchRevokeApp` returned a result or a
+  `dispatchPending` error. After any other error the app is still enrolled: let the user try again.
+  While a restore or take-over is unfinished, only the grants tell which apps are the client's, and
+  `dispatchAppEnrolled` answers `true` for every app.
+
+```js
+// After the user asked this device to manage the identity. dispatchRestore asks the same way.
+let taken = await dispatchTakeOverSigning(secretKey, storeDir, storeKey);
+while (taken.isOk() && taken.value.state === 'confirm') {
+  // `lost` can be empty although apps are lost: ask then too, without names.
+  if (!(await userAcceptsLosing(taken.value.lost))) return;
+  // Asks again if the account or the apps changed meanwhile.
+  taken = await dispatchTakeOverSigning(secretKey, storeDir, storeKey, taken.value.survey);
+}
+```
 
 ### <a name="createRecoveryFile"></a>createRecoveryFile
 
