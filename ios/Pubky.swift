@@ -281,7 +281,8 @@ class Pubky: RCTEventEmitter {
     func dispatchRestore(_ secretKey: String, storeDir: String, storeKey: String, remembered: String?, confirmed: String?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
             do {
-                try PubkyBridge.excludeFromBackup(storeDir)
+                // An empty key is refused natively: the folder is left alone.
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
                 resolve(try react_native_pubky.dispatchRestore(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey, remembered: remembered, confirmed: confirmed))
             } catch { PubkyBridge.reject(error, operation: "dispatchRestore", reject: reject) }
         }
@@ -291,7 +292,8 @@ class Pubky: RCTEventEmitter {
     func dispatchTakeOverSigning(_ secretKey: String, storeDir: String, storeKey: String, confirmed: String?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
             do {
-                try PubkyBridge.excludeFromBackup(storeDir)
+                // An empty key is refused natively: the folder is left alone.
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
                 resolve(try react_native_pubky.dispatchTakeOverSigning(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey, confirmed: confirmed))
             } catch { PubkyBridge.reject(error, operation: "dispatchTakeOverSigning", reject: reject) }
         }
