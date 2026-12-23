@@ -646,10 +646,12 @@ if (enrolled.isOk() && enrolled.value) {
   a new phone, a second device) can't approve or revoke enrollments: approval is refused
   with `first-account-present`. Once another app or device took over, this one is refused with
   `other-signer`.
-- After `first-enrollment-held` the user can approve again. `first-enrollment-expired` doesn't
-  clear up on this device yet, and `first-enrollment-changed`, `first-account-present` and
-  `other-signer` only through `dispatchRestore` or `dispatchTakeOverSigning`: say so instead of
-  offering the approval again.
+- A first enrollment that the Dispatch didn't take is kept, with the pending code `retry`.
+  `dispatchResume` goes on with it while the approval holds, and after that the next approval does.
+- `first-enrollment-changed`, `first-account-present` and `other-signer` clear up only through
+  `dispatchRestore` or `dispatchTakeOverSigning`: say so instead of offering the approval again.
+- `link` can also mean that the app and this signer are on versions that write the request
+  differently. Both have to be on Paykit v0.2.0-rc6 or newer.
 - A shop's label belongs to one app. A request for a label that another connected app holds is
   refused with `label-taken`, and `dispatchLabelHolder(error)` names that app: the user
   disconnects it first. It may never have used its approval, and `listGrants` doesn't show it

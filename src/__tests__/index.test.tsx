@@ -768,15 +768,11 @@ it('bridges Dispatch app revocation and reads refusal codes', async () => {
   expect(
     dispatchRefusal({ message: 'dispatch-refused/other-signer: signer' })
   ).toBe('other-signer');
-  for (const code of [
-    'first-enrollment-held',
-    'first-enrollment-expired',
-    'first-enrollment-changed',
-  ]) {
-    expect(
-      dispatchRefusal({ message: `dispatch-refused/${code}: signer` })
-    ).toBe(code);
-  }
+  expect(
+    dispatchRefusal({
+      message: 'dispatch-refused/first-enrollment-changed: signer',
+    })
+  ).toBe('first-enrollment-changed');
   expect(dispatchRefusal({ message: 'dispatch-refused/new-thing: x' })).toBe(
     undefined
   );

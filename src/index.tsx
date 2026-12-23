@@ -626,13 +626,10 @@ export type DispatchRefusal =
   | 'other-pubky'
   | 'outside-paths'
   | 'signature'
+  /** Also when the app and this signer are on versions that write the request differently. */
   | 'link'
   | 'origin'
   | 'request'
-  /** The Dispatch refused the first enrollment. Approving again tries it once more. */
-  | 'first-enrollment-held'
-  /** The first enrollment expired before the Dispatch took it. This device can't redo it yet. */
-  | 'first-enrollment-expired'
   /**
    * The identity's Dispatch account changed meanwhile, most likely by another app or device.
    * `dispatchTakeOverSigning` is the way on.
@@ -710,8 +707,6 @@ export function dispatchRefusal(error: {
     'link',
     'origin',
     'request',
-    'first-enrollment-held',
-    'first-enrollment-expired',
     'first-enrollment-changed',
     'first-account-present',
     'other-signer',
