@@ -655,8 +655,9 @@ export type DispatchRefusal =
    */
   | 'label-taken'
   /**
-   * `dispatchRestore` or `dispatchTakeOverSigning` can't go on by itself: the signer's records are
-   * damaged, or the Dispatch needs a newer signer.
+   * `dispatchRestore` or `dispatchTakeOverSigning` can't go on: the signer's records are damaged, or
+   * the Dispatch needs a newer signer. Don't repeat the call by yourself. The user can try again
+   * later, as a Dispatch that fails for a moment can give the same answer.
    */
   | 'restore';
 
@@ -781,9 +782,9 @@ export async function dispatchApproveRequest(
 }
 
 /**
- * Finish approvals and revocations a failure interrupted, and run the Dispatch signer's
- * periodic work. Returns how many approvals this call sent, not those an earlier one did. Call it
- * at start and from time to time.
+ * Finish approvals, revocations, restores and take-overs that were interrupted, and run the
+ * Dispatch signer's periodic work. Returns how many approvals this call sent, not those an earlier
+ * one did. Call it at start and from time to time.
  */
 export async function dispatchResume(
   secretKey: string,
@@ -798,9 +799,10 @@ export async function dispatchResume(
 /**
  * The ID of this install's signer for the identity of `secretKey` (hex), or `undefined` before its
  * first approval. Keep it in device-only secure storage, beside `storeKey`, and read it again after
- * each approval: if the store gets lost, an identity whose `identity.json` names this ID was managed
- * by this install. It is 16 bytes in hex, and `signer` in that file is base64url without padding:
- * compare the bytes. Sends nothing.
+ * each approval, and after `dispatchRestore` or `dispatchTakeOverSigning` returned `signing`: if the
+ * store gets lost, an identity whose `identity.json` names this ID was managed by this install. It
+ * is 16 bytes in hex, and `signer` in that file is base64url without padding: compare the bytes.
+ * Sends nothing.
  */
 export async function dispatchInstallId(
   secretKey: string,
@@ -929,8 +931,9 @@ export async function dispatchEnrolledApps(
  * Whether this device has Dispatch work for the app `clientId` of the identity `publicKey`: an
  * enrollment an approval gave it, an approval kept but not signed yet, or a revocation kept for
  * `dispatchResume`. When true, revoking its access should also call `dispatchRevokeApp`, which
- * revokes or cancels that work. Needs no secret key; an empty `storeKey` means this device has
- * no signer store yet.
+ * revokes or cancels that work. While a restore or take-over is unfinished, it is true for every
+ * app, and `dispatchRevokeApp` finds out. Needs no secret key; an empty `storeKey` means this
+ * device has no signer store yet.
  */
 export async function dispatchAppEnrolled(
   clientId: string,
@@ -951,7 +954,8 @@ export async function dispatchAppEnrolled(
  * The decision is kept from the start: the app's App IDs are never approved again, even when
  * this fails. A failure with `dispatchPending` keeps the revocation, and `dispatchResume`
  * finishes it later without telling which app; go on revoking the app's Homeserver access
- * then, since its enrollment is on its way out.
+ * then, since its enrollment is on its way out. After any other error the app is still enrolled:
+ * leave its Homeserver grants alone, and let the user try again.
  */
 export async function dispatchRevokeApp(
   clientId: string,
