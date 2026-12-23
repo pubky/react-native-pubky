@@ -805,7 +805,8 @@ export async function dispatchInstallId(
 /**
  * The client IDs of the apps that approvals on this device enrolled for the identity `publicKey`.
  * They include an app that never used its approval, which `listGrants` doesn't show:
- * `dispatchRevokeApp` disconnects it too. Needs no secret key; an empty `storeKey` means this
+ * `dispatchRevokeApp` disconnects it too. An app whose approval isn't signed yet, or whose
+ * revocation is under way, isn't listed. Needs no secret key; an empty `storeKey` means this
  * device has no signer store yet.
  */
 export async function dispatchEnrolledApps(
