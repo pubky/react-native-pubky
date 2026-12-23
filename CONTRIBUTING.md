@@ -66,6 +66,11 @@ your change:
 yarn bob build
 ```
 
+Every commit that an app pins needs a `version` of its own in `package.json`:
+`0.17.0-paykit.1`, then `0.17.0-paykit.2`, which sort below the release `0.17.0`. Yarn 1 names
+the folder in its cache after the version. With the same number, a machine that installed the
+commit before keeps that one, without an error.
+
 On Windows, build it in WSL. A build outside it writes other paths into the source maps,
 and the check on GitHub refuses them.
 
