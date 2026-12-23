@@ -66,6 +66,8 @@ android {
     minSdk getExtOrIntegerDefault("minSdkVersion")
     targetSdk getExtOrIntegerDefault("targetSdkVersion")
 
+    // What R8 must keep in an app that shrinks its code. Copied from pubky-core-ffi.
+    consumerProguardFiles "consumer-rules.pro"
   }
 
   buildTypes {
