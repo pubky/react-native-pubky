@@ -26,7 +26,7 @@ class PubkyModule(reactContext: ReactApplicationContext) :
 
     init {
         // Initialize rustls-platform-verifier with the app Context before any TLS call.
-        // Required on Android: pkarr's relay TLS uses it (see uniffi.pubkycore.RustlsInit).
+        // Required on Android: getSignupToken's HTTPS uses it (see uniffi.pubkycore.RustlsInit).
         RustlsInit.ensure(reactContext)
     }
 
@@ -424,6 +424,49 @@ class PubkyModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun listGrants(sessionSecret: String, promise: Promise) =
         runBinding("listGrants", promise) { uniffi.pubkycore.listGrants(sessionSecret) }
+
+    @ReactMethod
+    fun dispatchReviewRequest(authUrl: String, publicKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchReviewRequest", promise) {
+            uniffi.pubkycore.dispatchReviewRequest(authUrl, publicKey, storeDir, storeKey)
+        }
+
+    @ReactMethod
+    fun dispatchApproveRequest(authUrl: String, secretKey: String, storeDir: String, storeKey: String, review: String, promise: Promise) =
+        runBinding("dispatchApproveRequest", promise) {
+            uniffi.pubkycore.dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey, review)
+            null
+        }
+
+    @ReactMethod
+    fun dispatchResume(secretKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchResume", promise) {
+            uniffi.pubkycore.dispatchResume(secretKey, storeDir, storeKey).toInt()
+        }
+
+    @ReactMethod
+    fun dispatchInstallId(secretKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchInstallId", promise) {
+            uniffi.pubkycore.dispatchInstallId(secretKey, storeDir, storeKey)
+        }
+
+    @ReactMethod
+    fun dispatchEnrolledApps(publicKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchEnrolledApps", promise) {
+            Arguments.fromList(uniffi.pubkycore.dispatchEnrolledApps(publicKey, storeDir, storeKey))
+        }
+
+    @ReactMethod
+    fun dispatchAppEnrolled(clientId: String, publicKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchAppEnrolled", promise) {
+            uniffi.pubkycore.dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey)
+        }
+
+    @ReactMethod
+    fun dispatchRevokeApp(clientId: String, secretKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchRevokeApp", promise) {
+            uniffi.pubkycore.dispatchRevokeApp(clientId, secretKey, storeDir, storeKey)
+        }
 
     @ReactMethod
     fun revokeGrant(sessionSecret: String, grantId: String, promise: Promise) {

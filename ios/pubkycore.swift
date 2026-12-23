@@ -3717,6 +3717,123 @@ public func deriveGrantEncryptionKey(sessionSecret: String, path: String)throws 
     )
 })
 }
+/**
+ * Whether an approval on this device enrolled the app `client_id` for the identity
+ * `public_key` (z-base-32), so revoking its access should also revoke the enrollment with
+ * [`dispatch_revoke_app`]. Needs no secret key. An empty `store_key` means no store yet.
+ */
+public func dispatchAppEnrolled(clientId: String, publicKey: String, storeDir: String, storeKey: String)throws  -> Bool  {
+    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
+    uniffi_pubkycore_fn_func_dispatch_app_enrolled(
+        FfiConverterString.lower(clientId),
+        FfiConverterString.lower(publicKey),
+        FfiConverterString.lower(storeDir),
+        FfiConverterString.lower(storeKey),$0
+    )
+})
+}
+/**
+ * Approve the enrollment request the user confirmed: enroll the identity at its Dispatch if
+ * it has none yet, sign the approval, post its companion claim to the auth request's relay,
+ * then grant exactly the approved capabilities (signer host guide 3.2).
+ *
+ * `review` is the JSON of the [`DispatchEnrollmentReview`] the user confirmed, as
+ * [`dispatch_review_request`] gave it: approval refuses a review of another request or for
+ * another identity, a renewal of a certificate other than the one it showed, or a Dispatch other than the one it showed. The confirmed
+ * request is kept for [`dispatch_resume`] after a transient failure. A
+ * companion that cannot fit or is rejected with HTTP 413 stops delivery
+ * without undoing the published app approval.
+ */
+public func dispatchApproveRequest(authUrl: String, secretKey: String, storeDir: String, storeKey: String, review: String)throws   {try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
+    uniffi_pubkycore_fn_func_dispatch_approve_request(
+        FfiConverterString.lower(authUrl),
+        FfiConverterString.lower(secretKey),
+        FfiConverterString.lower(storeDir),
+        FfiConverterString.lower(storeKey),
+        FfiConverterString.lower(review),$0
+    )
+}
+}
+/**
+ * The client IDs of the apps that approvals on this device enrolled for the identity
+ * `public_key` (z-base-32). They include an app that never used its approval, which the
+ * Homeserver doesn't list: [`dispatch_revoke_app`] disconnects it too. One whose revocation is
+ * under way isn't listed, nor is one whose approval isn't signed yet. Needs no secret key. An
+ * empty `store_key` means no store yet.
+ */
+public func dispatchEnrolledApps(publicKey: String, storeDir: String, storeKey: String)throws  -> [String]  {
+    return try  FfiConverterSequenceString.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
+    uniffi_pubkycore_fn_func_dispatch_enrolled_apps(
+        FfiConverterString.lower(publicKey),
+        FfiConverterString.lower(storeDir),
+        FfiConverterString.lower(storeKey),$0
+    )
+})
+}
+/**
+ * The ID of this install's signer for the identity of `secret_key` (hex), or `None` before its
+ * first approval. Keep it in device-only secure storage beside `store_key`: if the records in
+ * `store_dir` get lost, an `identity.json` that names it says that this install was the signer.
+ * The ID is 16 bytes in lowercase hex, while `signer` in `identity.json` is base64url without
+ * padding: decode both and compare the bytes. Read it again after each approval. Sends nothing.
+ */
+public func dispatchInstallId(secretKey: String, storeDir: String, storeKey: String)throws  -> String?  {
+    return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
+    uniffi_pubkycore_fn_func_dispatch_install_id(
+        FfiConverterString.lower(secretKey),
+        FfiConverterString.lower(storeDir),
+        FfiConverterString.lower(storeKey),$0
+    )
+})
+}
+/**
+ * Finish the approvals of this identity that were confirmed but not delivered, then run the
+ * signer's periodic work (signer host guide 2.14, 3.1, 3.2). Returns how many approvals it
+ * delivered. Call it at each start and from time to time. An empty `store_key` means no store
+ * yet: nothing to do, and nothing is created.
+ */
+public func dispatchResume(secretKey: String, storeDir: String, storeKey: String)throws  -> UInt32  {
+    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
+    uniffi_pubkycore_fn_func_dispatch_resume(
+        FfiConverterString.lower(secretKey),
+        FfiConverterString.lower(storeDir),
+        FfiConverterString.lower(storeKey),$0
+    )
+})
+}
+/**
+ * Check an enrollment request carried by a Pubky Auth URL for the identity `public_key`
+ * (z-base-32) and say what approving it grants, as the JSON of a
+ * [`DispatchEnrollmentReview`]. Sends nothing and signs nothing. An empty `store_key` means
+ * this device has no signer store yet: the identity isn't enrolled, and nothing is created.
+ */
+public func dispatchReviewRequest(authUrl: String, publicKey: String, storeDir: String, storeKey: String)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
+    uniffi_pubkycore_fn_func_dispatch_review_request(
+        FfiConverterString.lower(authUrl),
+        FfiConverterString.lower(publicKey),
+        FfiConverterString.lower(storeDir),
+        FfiConverterString.lower(storeKey),$0
+    )
+})
+}
+/**
+ * Revoke at the identity's Dispatch every enrollment an approval on this device gave the app
+ * `client_id` (Dispatch spec 12.2), once the user confirmed revoking its access. Returns
+ * whether there was one. A revocation cut short goes on at [`dispatch_resume`]. So does one
+ * refused with [`REFUSED_OTHER_SIGNER`], should this install sign for the identity again: until
+ * then the app stays enrolled, and the user revokes it where the identity is managed.
+ */
+public func dispatchRevokeApp(clientId: String, secretKey: String, storeDir: String, storeKey: String)throws  -> Bool  {
+    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
+    uniffi_pubkycore_fn_func_dispatch_revoke_app(
+        FfiConverterString.lower(clientId),
+        FfiConverterString.lower(secretKey),
+        FfiConverterString.lower(storeDir),
+        FfiConverterString.lower(storeKey),$0
+    )
+})
+}
 public func generateMnemonicPhrase() -> [String]  {
     return try!  FfiConverterSequenceString.lift(try! rustCall() {
     uniffi_pubkycore_fn_func_generate_mnemonic_phrase($0
@@ -4233,6 +4350,27 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pubkycore_checksum_func_derive_grant_encryption_key() != 46496) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pubkycore_checksum_func_dispatch_app_enrolled() != 49558) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pubkycore_checksum_func_dispatch_approve_request() != 50269) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pubkycore_checksum_func_dispatch_enrolled_apps() != 22111) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pubkycore_checksum_func_dispatch_install_id() != 52478) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pubkycore_checksum_func_dispatch_resume() != 46676) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pubkycore_checksum_func_dispatch_review_request() != 25917) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pubkycore_checksum_func_dispatch_revoke_app() != 33718) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pubkycore_checksum_func_generate_mnemonic_phrase() != 38398) {

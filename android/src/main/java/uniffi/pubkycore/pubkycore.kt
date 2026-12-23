@@ -920,6 +920,20 @@ internal open class UniffiVTableCallbackInterfacePubkyEventStreamListener(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -960,6 +974,20 @@ fun uniffi_pubkycore_checksum_func_delete_file(
 fun uniffi_pubkycore_checksum_func_delete_with_session(
 ): Short
 fun uniffi_pubkycore_checksum_func_derive_grant_encryption_key(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_app_enrolled(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_approve_request(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_enrolled_apps(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_install_id(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_resume(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_review_request(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_revoke_app(
 ): Short
 fun uniffi_pubkycore_checksum_func_generate_mnemonic_phrase(
 ): Short
@@ -1190,6 +1218,20 @@ fun uniffi_pubkycore_fn_func_delete_with_session(`url`: RustBuffer.ByValue,`sess
 ): RustBuffer.ByValue
 fun uniffi_pubkycore_fn_func_derive_grant_encryption_key(`sessionSecret`: RustBuffer.ByValue,`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+fun uniffi_pubkycore_fn_func_dispatch_app_enrolled(`clientId`: RustBuffer.ByValue,`publicKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_pubkycore_fn_func_dispatch_approve_request(`authUrl`: RustBuffer.ByValue,`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,`review`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_pubkycore_fn_func_dispatch_enrolled_apps(`publicKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_pubkycore_fn_func_dispatch_install_id(`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_pubkycore_fn_func_dispatch_resume(`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Int
+fun uniffi_pubkycore_fn_func_dispatch_review_request(`authUrl`: RustBuffer.ByValue,`publicKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_pubkycore_fn_func_dispatch_revoke_app(`clientId`: RustBuffer.ByValue,`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
 fun uniffi_pubkycore_fn_func_generate_mnemonic_phrase(uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_pubkycore_fn_func_generate_mnemonic_phrase_and_keypair(uniffi_out_err: UniffiRustCallStatus, 
@@ -1465,6 +1507,27 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_derive_grant_encryption_key() != 46496.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_app_enrolled() != 49558.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_approve_request() != 50269.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_enrolled_apps() != 22111.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_install_id() != 52478.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_resume() != 46676.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_review_request() != 25917.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_revoke_app() != 33718.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_generate_mnemonic_phrase() != 38398.toShort()) {
@@ -4517,6 +4580,125 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
     uniffiRustCallWithError(PubkyCoreException) { _status ->
     UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_derive_grant_encryption_key(
         FfiConverterString.lower(`sessionSecret`),FfiConverterString.lower(`path`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whether an approval on this device enrolled the app `client_id` for the identity
+         * `public_key` (z-base-32), so revoking its access should also revoke the enrollment with
+         * [`dispatch_revoke_app`]. Needs no secret key. An empty `store_key` means no store yet.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchAppEnrolled`(`clientId`: kotlin.String, `publicKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_app_enrolled(
+        FfiConverterString.lower(`clientId`),FfiConverterString.lower(`publicKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Approve the enrollment request the user confirmed: enroll the identity at its Dispatch if
+         * it has none yet, sign the approval, post its companion claim to the auth request's relay,
+         * then grant exactly the approved capabilities (signer host guide 3.2).
+         *
+         * `review` is the JSON of the [`DispatchEnrollmentReview`] the user confirmed, as
+         * [`dispatch_review_request`] gave it: approval refuses a review of another request or for
+         * another identity, a renewal of a certificate other than the one it showed, or a Dispatch other than the one it showed. The confirmed
+         * request is kept for [`dispatch_resume`] after a transient failure. A
+         * companion that cannot fit or is rejected with HTTP 413 stops delivery
+         * without undoing the published app approval.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchApproveRequest`(`authUrl`: kotlin.String, `secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String, `review`: kotlin.String)
+        = 
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_approve_request(
+        FfiConverterString.lower(`authUrl`),FfiConverterString.lower(`secretKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),FfiConverterString.lower(`review`),_status)
+}
+    
+    
+
+        /**
+         * The client IDs of the apps that approvals on this device enrolled for the identity
+         * `public_key` (z-base-32). They include an app that never used its approval, which the
+         * Homeserver doesn't list: [`dispatch_revoke_app`] disconnects it too. One whose revocation is
+         * under way isn't listed, nor is one whose approval isn't signed yet. Needs no secret key. An
+         * empty `store_key` means no store yet.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchEnrolledApps`(`publicKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_enrolled_apps(
+        FfiConverterString.lower(`publicKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The ID of this install's signer for the identity of `secret_key` (hex), or `None` before its
+         * first approval. Keep it in device-only secure storage beside `store_key`: if the records in
+         * `store_dir` get lost, an `identity.json` that names it says that this install was the signer.
+         * The ID is 16 bytes in lowercase hex, while `signer` in `identity.json` is base64url without
+         * padding: decode both and compare the bytes. Read it again after each approval. Sends nothing.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchInstallId`(`secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_install_id(
+        FfiConverterString.lower(`secretKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Finish the approvals of this identity that were confirmed but not delivered, then run the
+         * signer's periodic work (signer host guide 2.14, 3.1, 3.2). Returns how many approvals it
+         * delivered. Call it at each start and from time to time. An empty `store_key` means no store
+         * yet: nothing to do, and nothing is created.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchResume`(`secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_resume(
+        FfiConverterString.lower(`secretKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Check an enrollment request carried by a Pubky Auth URL for the identity `public_key`
+         * (z-base-32) and say what approving it grants, as the JSON of a
+         * [`DispatchEnrollmentReview`]. Sends nothing and signs nothing. An empty `store_key` means
+         * this device has no signer store yet: the identity isn't enrolled, and nothing is created.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchReviewRequest`(`authUrl`: kotlin.String, `publicKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_review_request(
+        FfiConverterString.lower(`authUrl`),FfiConverterString.lower(`publicKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Revoke at the identity's Dispatch every enrollment an approval on this device gave the app
+         * `client_id` (Dispatch spec 12.2), once the user confirmed revoking its access. Returns
+         * whether there was one. A revocation cut short goes on at [`dispatch_resume`]. So does one
+         * refused with [`REFUSED_OTHER_SIGNER`], should this install sign for the identity again: until
+         * then the app stays enrolled, and the user revokes it where the identity is managed.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchRevokeApp`(`clientId`: kotlin.String, `secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_revoke_app(
+        FfiConverterString.lower(`clientId`),FfiConverterString.lower(`secretKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
 }
     )
     }

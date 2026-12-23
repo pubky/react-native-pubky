@@ -29,6 +29,7 @@ npm install @synonymdev/react-native-pubky
 - [x] [signOut](#signOut): Sign-out from a homeserver.
 - [x] [getAccount](#getAccount) reads account details, storage usage and quotas.
 - [x] [listGrants](#listGrants) / [revokeGrant](#revokeGrant): List and revoke direct, parent and child grants using a root-capability session.
+- [x] [Pubky Dispatch enrollment](#dispatch): Review, approve and revoke an app's Dispatch enrollment (Paykit) carried by a Pubky Auth link.
 - [x] [put](#put): Upload a small payload to a given path.
 - [x] [get](#get): Download a small payload from a given path relative to a pubky author.
 - [x] [list](#list): Returns a list of Pubky URLs of the files in the path of the `url` provided.
@@ -551,6 +552,113 @@ async function revokeAnotherGrant(managementSession) {
   console.log(revokeRes.value);
 }
 ```
+
+### <a name="dispatch"></a>Pubky Dispatch enrollment
+
+An app such as Bitkit can ask to enroll in Pubky Dispatch (for Paykit) through a shared-secret
+`signin_grant` link that carries `x-pubky-dispatch-request`, `x-pubky-dispatch-claim` and,
+for an identity's first enrollment, `x-pubky-dispatch-origin`. The signer app reviews and
+approves it with these calls; approving posts the signed approval for the app, then grants
+exactly the reviewed capabilities.
+
+```js
+import {
+  isDispatchEnrollmentUrl,
+  dispatchReviewRequest,
+  dispatchApproveRequest,
+  dispatchResume,
+  dispatchInstallId,
+  dispatchEnrolledApps,
+  dispatchAppEnrolled,
+  dispatchRevokeApp,
+  dispatchRefusal,
+  dispatchPending,
+} from '@synonymdev/react-native-pubky';
+
+if (isDispatchEnrollmentUrl(authUrl)) {
+  // Before unlocking the identity key: what approving grants. An empty storeKey reviews
+  // with no store yet.
+  const review = await dispatchReviewRequest(authUrl, publicKey, storeDir, storeKey);
+  if (review.isErr()) throw review.error; // show why, approve nothing
+  // Approved before, and the answer is sent: nothing to confirm, back to the app.
+  if (review.value.approvalSent) return;
+  // Show review.value (permissions, keyed scopes, grant paths, the Homeserver capabilities,
+  // Dispatch, and whether it renews the app's access) and wait for the user.
+  if (!(await userConfirms(review.value))) return;
+  // The first approval needs a store key: generate it once and keep it in device-only storage.
+  if (!storeKey) storeKey = await createAndSaveStoreKey(); // e.g. with generateSecretKey
+  // After the user confirms: one native call that can't be stopped; only its result settles it.
+  const approved = await dispatchApproveRequest(authUrl, secretKey, storeDir, storeKey, review.value);
+  if (approved.isErr()) {
+    dispatchRefusal(approved.error); // refused for good, e.g. 'no-dispatch'
+    const pending = dispatchPending(approved.error);
+    // For 'unconfirmed', check the original request in the app. The grant may
+    // have arrived. dispatchResume skips this approval to avoid a second grant and
+    // keeps it, past its hour too, until the app is revoked.
+    if (pending === 'unconfirmed') return;
+    // 'retry' and 'clock' can resume within the original approval window.
+  }
+}
+
+// At startup with the key unlocked, resume work the signer has kept.
+// The count does not identify any approval or confirm a particular revocation.
+await dispatchResume(secretKey, storeDir, storeKey);
+```
+
+When the user revokes access, save the identity and the exact Homeserver grant IDs
+they selected before making changes. Check the scope of the decision.
+`dispatchRevokeApp` covers this identity's Dispatch enrollments on this device
+for the supplied `clientId`. Apps supply their own client IDs. Selecting one
+Homeserver grant does not authorize revoking every enrollment with that name.
+An app that asks to renew its access under a new client ID stays the same app at the
+Dispatch. Once the user approved that, revoking either ID disconnects the app under
+both, also while the renewal is still pending. Say so before asking for confirmation.
+
+```js
+// Only when the confirmed scope includes those Dispatch enrollments.
+const enrolled = await dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey);
+if (enrolled.isOk() && enrolled.value) {
+  // This also cancels a kept approval or finishes a kept revocation.
+  const revoked = await dispatchRevokeApp(clientId, secretKey, storeDir, storeKey);
+  if (revoked.isErr()) {
+    const pending = dispatchPending(revoked.error);
+    // A kept revocation can finish on resume. Otherwise stop and report the error.
+    if (pending !== 'retry' && pending !== 'clock') throw revoked.error;
+  }
+}
+// If the enrollment check failed, warn that Paykit access may remain.
+// Recheck the identity, selected grant IDs and affected children before calling
+// revokeGrant for the confirmed IDs. Protect the management session.
+```
+
+- `storeDir`: an absolute folder kept out of backups. The iOS module excludes it; on Android
+  use a folder under `noBackupFilesDir` or leave it out of the backup rules.
+- `storeKey`: 64 hex characters, generated once (for example with `generateSecretKey`) and
+  kept in device-only secure storage, apart from the identity key.
+- An approval already in flight can deliver a Homeserver grant that first appears in
+  `listGrants` when the app uses it. `dispatchApproveRequest` returns no grant ID, so
+  nothing ties that grant to the revoked approval: the user revokes it in the list like
+  any other. The revoked Dispatch App ID stays revoked. Re-enrollment needs new keys.
+- Never revoke by `client_id` and time alone. A replacement approved later in the
+  same second can have the same `issued_at` as the old grant, even with synchronized
+  clocks. A cutoff can include both. Changing the comparison to exclude that second
+  can miss the old grant.
+- A device whose store is new while the identity already has a Dispatch account (a reinstall,
+  a new phone, a second device) can't approve or revoke enrollments yet: approval is refused
+  with `first-account-present`. Once another app or device took over, this one is refused with
+  `other-signer`.
+- After `first-enrollment-held` the user can approve again. `first-enrollment-expired`,
+  `first-enrollment-changed`, `first-account-present` and `other-signer` don't clear up on this
+  device yet: say so instead of offering the approval again.
+- A shop's label belongs to one app. A request for a label that another connected app holds is
+  refused with `label-taken`, and `dispatchLabelHolder(error)` names that app: the user
+  disconnects it first. It may never have used its approval, and `listGrants` doesn't show it
+  then. `dispatchEnrolledApps(publicKey, storeDir, storeKey)` does. Until the Dispatch took that
+  revocation, a request for the label is kept and answered with the pending code `retry`.
+- After each approval, save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only
+  secure storage, beside `storeKey`. If the store gets lost, an identity whose `identity.json`
+  names this ID was managed by this install. The ID is 16 bytes in hex, `signer` in the file is
+  base64url without padding: compare the bytes.
 
 ### <a name="createRecoveryFile"></a>createRecoveryFile
 
