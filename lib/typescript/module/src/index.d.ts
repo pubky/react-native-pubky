@@ -324,10 +324,11 @@ export declare function dispatchApproveRequest(authUrl: string, secretKey: strin
  * What may clear up answers the `dispatchPending` code `retry` or `clock`, also when no approval is
  * kept: call it again later.
  *
- * It doesn't tell when it finished a restore or take-over. Read `dispatchInstallId` after each call,
- * also after one that failed. When the ID is a new one, save it. After a success also call
- * `dispatchRestore` with it: this install signs already then, and `reconnect` names the apps to
- * connect again.
+ * It doesn't tell when it finished a restore or take-over, and `dispatchApproveRequest` and
+ * `dispatchRevokeApp` can finish one too. So save a flag before each `dispatchRestore` and
+ * `dispatchTakeOverSigning`, and clear it once one of them returned `signing` and the user saw
+ * `reconnect`. While it is set, call `dispatchRestore` with the current `dispatchInstallId` after each
+ * resume that succeeded: `reconnect` names the apps to connect again.
  */
 export declare function dispatchResume(secretKey: string, storeDir: string, storeKey: string): Promise<Result<number>>;
 /**
