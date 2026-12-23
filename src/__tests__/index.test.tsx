@@ -727,6 +727,9 @@ it('lists the enrolled apps and names the one that holds a shop label', async ()
   });
   expect(dispatchRefusal(taken('shop.example'))).toBe('label-taken');
   expect(dispatchLabelHolder(taken('shop.example'))).toBe('shop.example');
+  expect(dispatchLabelHolder(taken('dispatch-app:y1a'))).toBe(
+    'dispatch-app:y1a'
+  );
   expect(dispatchRefusal(taken(''))).toBe('label-taken');
   expect(dispatchLabelHolder(taken(''))).toBeUndefined();
   expect(

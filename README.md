@@ -657,6 +657,9 @@ if (enrolled.isOk() && enrolled.value) {
   disconnects it first. It may never have used its approval, and `listGrants` doesn't show it
   then. `dispatchEnrolledApps(publicKey, storeDir, storeKey)` does. Until the Dispatch took that
   revocation, a request for the label is kept and answered with the pending code `retry`.
+- After a restore or take-over, an app that stays connected without a Homeserver grant has no known
+  client ID. `dispatchEnrolledApps` and `dispatchLabelHolder` name it as `dispatch-app:<App ID>`, and
+  `dispatchRevokeApp` takes that in place of a client ID.
 - Save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only secure storage, beside
   `storeKey`: after each approval, and each time `dispatchRestore` or `dispatchTakeOverSigning`
   returned `signing`, because a new install has a new ID. If the store gets lost, an identity whose
@@ -670,6 +673,8 @@ if (enrolled.isOk() && enrolled.value) {
 - `confirm` means that the backup can't be used, that going on disconnects apps, and that nothing
   was changed yet. Ask the user as shown below. Afterwards `reconnect` has the client IDs of the
   apps the user must connect again. An app without an active Homeserver grant is in neither list.
+- `none` means that the identity has no Dispatch enrollment, or a first one that ended before the
+  Dispatch took it. There is nothing to restore or take over: the next approval enrolls the identity.
 - `dispatchTakeOverSigning(secretKey, storeDir, storeKey)` has this device sign for the identity
   instead of the app or device that does now, and is otherwise like `dispatchRestore`. Call it only
   when the user asks for it: the other one stops, and two installs that take over by themselves

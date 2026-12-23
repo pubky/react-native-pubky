@@ -276,7 +276,10 @@ export declare function dispatchPending(error: {
 export declare function dispatchRefusal(error: {
     message: string;
 }): DispatchRefusal | undefined;
-/** The client ID of the connected app a `label-taken` refusal names, when this device knows it. */
+/**
+ * The connected app a `label-taken` refusal names, as `dispatchEnrolledApps` lists it, or
+ * `undefined` when this device doesn't know it.
+ */
 export declare function dispatchLabelHolder(error: {
     message: string;
 }): string | undefined;
@@ -377,6 +380,10 @@ export declare function dispatchTakeOverSigning(secretKey: string, storeDir: str
  * `dispatchRevokeApp` disconnects it too. An app whose approval isn't signed yet, or whose
  * revocation is under way, isn't listed. Needs no secret key; an empty `storeKey` means this
  * device has no signer store yet.
+ *
+ * Apps that a restore or take-over kept connected are listed too. One without an active Homeserver
+ * grant has no known client ID: it is listed as `dispatch-app:<App ID>`, and `dispatchRevokeApp`
+ * takes that in place of a client ID.
  */
 export declare function dispatchEnrolledApps(publicKey: string, storeDir: string, storeKey: string): Promise<Result<string[]>>;
 /**
