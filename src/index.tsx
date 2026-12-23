@@ -662,7 +662,13 @@ export type DispatchRefusal =
    * damaged. It stays so. Go on with an empty folder and a new key, and call `dispatchRestore`.
    * An error without a code can clear up, as when the folder can't be reached.
    */
-  | 'store';
+  | 'store'
+  /**
+   * A newer version of the signer wrote this device's signer records, the signer's backup or
+   * `identity.json`. Keep `storeDir` and `storeKey`, and tell the user to update the app: the updated
+   * one makes the same call. A revocation stays kept, and can have reached the Dispatch already.
+   */
+  | 'update-required';
 
 /**
  * A saved Dispatch operation is still pending. For `unconfirmed` the grant may
@@ -719,6 +725,7 @@ export function dispatchRefusal(error: {
     'label-taken',
     'restore',
     'store',
+    'update-required',
   ];
   return known.find((refusal) => refusal === code);
 }
