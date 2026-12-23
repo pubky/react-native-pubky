@@ -783,6 +783,10 @@ export async function dispatchApproveRequest(
  * Finish approvals, revocations, restores and take-overs that were interrupted, and run the
  * Dispatch signer's periodic work. Returns how many approvals this call sent, not those an earlier
  * one did. Call it at start and from time to time.
+ *
+ * It doesn't tell when it finished a restore or take-over. After a success, read
+ * `dispatchInstallId` again. When the ID is a new one, save it and call `dispatchRestore` with it:
+ * this install signs already then, and `reconnect` names the apps to connect again.
  */
 export async function dispatchResume(
   secretKey: string,
@@ -797,10 +801,10 @@ export async function dispatchResume(
 /**
  * The ID of this install's signer for the identity of `secretKey` (hex), or `undefined` before its
  * first approval. Keep it in device-only secure storage, beside `storeKey`, and read it again after
- * each approval, and after `dispatchRestore` or `dispatchTakeOverSigning` returned `signing`: if the
- * store gets lost, an identity whose `identity.json` names this ID was managed by this install. It
- * is 16 bytes in hex, and `signer` in that file is base64url without padding: compare the bytes.
- * Sends nothing.
+ * each approval, after `dispatchRestore` or `dispatchTakeOverSigning` returned `signing`, and after
+ * `dispatchResume` succeeded: if the store gets lost, an identity whose `identity.json` names this ID
+ * was managed by this install. It is 16 bytes in hex, and `signer` in that file is base64url without
+ * padding: compare the bytes. Sends nothing.
  */
 export async function dispatchInstallId(
   secretKey: string,
@@ -957,7 +961,8 @@ export async function dispatchAppEnrolled(
  * this fails. A failure with `dispatchPending` keeps the revocation, and `dispatchResume`
  * finishes it later without telling which app; go on revoking the app's Homeserver access
  * then, since its enrollment is on its way out. After any other error the app is still enrolled:
- * leave its Homeserver grants alone, and let the user try again.
+ * leave its Homeserver grants alone, and let the user try again. After `other-signer` that can't
+ * help on this device: the user revokes the app where the identity is managed.
  */
 export async function dispatchRevokeApp(
   clientId: string,

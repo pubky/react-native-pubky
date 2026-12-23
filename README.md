@@ -604,7 +604,17 @@ if (isDispatchEnrollmentUrl(authUrl)) {
 
 // At startup with the key unlocked, resume work the signer has kept.
 // The count does not identify any approval or confirm a particular revocation.
-await dispatchResume(secretKey, storeDir, storeKey);
+const resumed = await dispatchResume(secretKey, storeDir, storeKey);
+if (resumed.isOk()) {
+  const installId = await dispatchInstallId(secretKey, storeDir, storeKey);
+  if (installId.isOk() && installId.value && installId.value !== savedInstallId) {
+    // It finished an approval, a restore or a take-over that was interrupted: save the new ID. After
+    // a restore or take-over, this call only names the apps to connect again.
+    await saveInstallId(installId.value);
+    const restored = await dispatchRestore(secretKey, storeDir, storeKey, installId.value);
+    if (restored.isOk()) showAppsToConnectAgain(restored.value.reconnect);
+  }
+}
 ```
 
 When the user revokes access, save the identity and the exact Homeserver grant IDs
@@ -616,7 +626,10 @@ Homeserver grant does not authorize revoking every enrollment with that name.
 ```js
 // Only when the confirmed scope includes those Dispatch enrollments.
 const enrolled = await dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey);
-if (enrolled.isOk() && enrolled.value) {
+// Without an answer, stop here and leave the Homeserver grants alone. The app may still be enrolled,
+// and its grants can be all that tells which enrollment is its own. Let the user try again.
+if (enrolled.isErr()) throw enrolled.error;
+if (enrolled.value) {
   // This also cancels a kept approval or finishes a kept revocation.
   const revoked = await dispatchRevokeApp(clientId, secretKey, storeDir, storeKey);
   if (revoked.isErr()) {
@@ -625,7 +638,6 @@ if (enrolled.isOk() && enrolled.value) {
     if (pending !== 'retry' && pending !== 'clock') throw revoked.error;
   }
 }
-// If the enrollment check failed, warn that Paykit access may remain.
 // Recheck the identity, selected grant IDs and affected children before calling
 // revokeGrant for the confirmed IDs. Protect the management session.
 ```
@@ -661,8 +673,9 @@ if (enrolled.isOk() && enrolled.value) {
   client ID. `dispatchEnrolledApps` and `dispatchLabelHolder` name it as `dispatch-app:<App ID>`, and
   `dispatchRevokeApp` takes that in place of a client ID.
 - Save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only secure storage, beside
-  `storeKey`: after each approval, and each time `dispatchRestore` or `dispatchTakeOverSigning`
-  returned `signing`, because a new install has a new ID. If the store gets lost, an identity whose
+  `storeKey`: after each approval, each time `dispatchRestore` or `dispatchTakeOverSigning`
+  returned `signing`, and after each `dispatchResume` that succeeded, because a new install has a
+  new ID and a resume can finish what set it up. If the store gets lost, an identity whose
   `identity.json` names this ID was managed by this install. The ID is 16 bytes in hex, `signer` in
   the file is base64url without padding: compare the bytes. Don't save it after
   `first-account-present` or `other-signer`: the Dispatch names another install then.
@@ -680,11 +693,15 @@ if (enrolled.isOk() && enrolled.value) {
   when the user asks for it: the other one stops, and two installs that take over by themselves
   would do so in turns forever.
 - After an interruption or a `dispatchPending` error, make the same call again: it finishes what it
-  started. Don't repeat it by yourself after another error. The refusal `restore` means that the
+  started. `dispatchResume` finishes it too, but returns only a count: save the ID then, and call
+  `dispatchRestore` with it for `reconnect`, as shown above.
+- Don't repeat it by yourself after another error. The refusal `restore` means that the
   signer's records are damaged or that the Dispatch needs a newer signer. A Dispatch that fails for
   a moment can give the same answer, so let the user try again later.
 - Revoke an app's Homeserver grants only after `dispatchRevokeApp` returned a result or a
   `dispatchPending` error. After any other error the app is still enrolled: let the user try again.
+  After `other-signer` that can't help on this device: the user revokes the app on the device or in
+  the app that manages the identity.
   While a restore or take-over is unfinished, only the grants tell which apps are the client's, and
   `dispatchAppEnrolled` answers `true` for every app.
 
