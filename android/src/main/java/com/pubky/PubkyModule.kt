@@ -26,7 +26,7 @@ class PubkyModule(reactContext: ReactApplicationContext) :
 
     init {
         // Initialize rustls-platform-verifier with the app Context before any TLS call.
-        // Required on Android: pkarr's relay TLS uses it (see uniffi.pubkycore.RustlsInit).
+        // Required on Android: getSignupToken's HTTPS uses it (see uniffi.pubkycore.RustlsInit).
         RustlsInit.ensure(reactContext)
     }
 
