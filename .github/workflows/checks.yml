@@ -36,8 +36,13 @@ jobs:
       - name: Lint
         run: yarn lint
 
+      # From nothing: the build leaves files alone that no target writes any more.
       - name: Build package
-        run: yarn bob build
+        run: rm -rf lib && yarn bob build
+
+      # An app that installs from a commit gets lib/ as it is there.
+      - name: Check that the committed lib/ is up to date
+        run: git add --all lib && git diff --cached --exit-code -- lib
 
       - name: Verify Android page size
         run: yarn verify:android-page-size
