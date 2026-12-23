@@ -58,6 +58,14 @@ The Android check inspects every bundled 64-bit `.so` and fails when an ELF
 npm package is packed or published, preventing a 4 KB-only native library from
 being released.
 
+`lib/` is generated from `src/` and committed, so that an app can install the
+package from a commit. After a change in `src/`, build it again and commit it with
+your change:
+
+```sh
+yarn bob build
+```
+
 To fix formatting errors, run the following:
 
 ```sh
