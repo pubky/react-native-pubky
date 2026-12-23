@@ -612,6 +612,9 @@ they selected before making changes. Check the scope of the decision.
 `dispatchRevokeApp` covers this identity's Dispatch enrollments on this device
 for the supplied `clientId`. Apps supply their own client IDs. Selecting one
 Homeserver grant does not authorize revoking every enrollment with that name.
+An app that asks to renew its access under a new client ID stays the same app at the
+Dispatch. Once the user approved that, revoking either ID disconnects the app under
+both, also while the renewal is still pending. Say so before asking for confirmation.
 
 ```js
 // Only when the confirmed scope includes those Dispatch enrollments.
