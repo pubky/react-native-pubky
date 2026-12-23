@@ -3758,7 +3758,8 @@ public func dispatchApproveRequest(authUrl: String, secretKey: String, storeDir:
  * The client IDs of the apps that approvals on this device enrolled for the identity
  * `public_key` (z-base-32). They include an app that never used its approval, which the
  * Homeserver doesn't list: [`dispatch_revoke_app`] disconnects it too. One whose revocation is
- * under way isn't listed. Needs no secret key. An empty `store_key` means no store yet.
+ * under way isn't listed, nor is one whose approval isn't signed yet. Needs no secret key. An
+ * empty `store_key` means no store yet.
  */
 public func dispatchEnrolledApps(publicKey: String, storeDir: String, storeKey: String)throws  -> [String]  {
     return try  FfiConverterSequenceString.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
@@ -4357,7 +4358,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pubkycore_checksum_func_dispatch_approve_request() != 50269) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pubkycore_checksum_func_dispatch_enrolled_apps() != 50975) {
+    if (uniffi_pubkycore_checksum_func_dispatch_enrolled_apps() != 22111) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pubkycore_checksum_func_dispatch_install_id() != 52478) {

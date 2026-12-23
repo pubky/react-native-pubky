@@ -1515,7 +1515,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pubkycore_checksum_func_dispatch_approve_request() != 50269.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pubkycore_checksum_func_dispatch_enrolled_apps() != 50975.toShort()) {
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_enrolled_apps() != 22111.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_dispatch_install_id() != 52478.toShort()) {
@@ -4625,7 +4625,8 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
          * The client IDs of the apps that approvals on this device enrolled for the identity
          * `public_key` (z-base-32). They include an app that never used its approval, which the
          * Homeserver doesn't list: [`dispatch_revoke_app`] disconnects it too. One whose revocation is
-         * under way isn't listed. Needs no secret key. An empty `store_key` means no store yet.
+         * under way isn't listed, nor is one whose approval isn't signed yet. Needs no secret key. An
+         * empty `store_key` means no store yet.
          */
     @Throws(PubkyCoreException::class) fun `dispatchEnrolledApps`(`publicKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): List<kotlin.String> {
             return FfiConverterSequenceString.lift(
