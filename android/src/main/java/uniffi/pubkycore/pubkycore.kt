@@ -1530,13 +1530,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pubkycore_checksum_func_dispatch_enrolled_apps() != 17309.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pubkycore_checksum_func_dispatch_install_id() != 10145.toShort()) {
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_install_id() != 35103.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pubkycore_checksum_func_dispatch_restore() != 57145.toShort()) {
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_restore() != 51159.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pubkycore_checksum_func_dispatch_resume() != 24852.toShort()) {
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_resume() != 23292.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_dispatch_review_request() != 25917.toShort()) {
@@ -4667,13 +4667,14 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
 
         /**
          * The ID of this install's signer for the identity of `secret_key` (hex), or `None` before its
-         * first approval. Keep it in device-only secure storage beside `store_key`: if the records in
+         * first approval, and after one that answered [`REFUSED_FIRST_ACCOUNT_PRESENT`]: then an ID kept
+         * from before stays. Keep it in device-only secure storage beside `store_key`: if the records in
          * `store_dir` get lost, an `identity.json` that names it says that this install was the signer.
          * The ID is 16 bytes in lowercase hex, while `signer` in `identity.json` is base64url without
-         * padding: decode both and compare the bytes. Read it again after each approval, after
-         * [`dispatch_restore`] or [`dispatch_take_over_signing`] answered `signing`, and after a
-         * [`dispatch_resume`] that succeeded, which may have finished one of them: a new install has a new
-         * ID. Sends nothing.
+         * padding: decode both and compare the bytes. A restore or take-over can give this install a new
+         * ID, also when it was interrupted, and any other call may finish it. So read it at each start and
+         * after every approval, [`dispatch_resume`], [`dispatch_restore`], [`dispatch_take_over_signing`]
+         * and [`dispatch_revoke_app`], also after one that failed, and keep the ID. Sends nothing.
          */
     @Throws(PubkyCoreException::class) fun `dispatchInstallId`(`secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.String? {
             return FfiConverterOptionalString.lift(
@@ -4712,8 +4713,8 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
          *
          * After an error or an interruption, call it again: it finishes what it started. So does the next
          * [`dispatch_resume`], approval or [`dispatch_revoke_app`], once the signer's records have it;
-         * `reconnect` then comes with the next call of this one. After `signing`, read
-         * [`dispatch_install_id`] again.
+         * `reconnect` then comes with the next call of this one. Read [`dispatch_install_id`] after each
+         * call, also after one that failed.
          */
     @Throws(PubkyCoreException::class) fun `dispatchRestore`(`secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String, `remembered`: kotlin.String?, `confirmed`: kotlin.String? = null): kotlin.String {
             return FfiConverterString.lift(
@@ -4735,6 +4736,9 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
          * identity with a [`dispatch_install_id`], success also says that this install signs for it: while
          * another one does, the answer is [`REFUSED_OTHER_SIGNER`]. When the approval that should enroll
          * the identity ended before that, success only says that nothing is left to do until the next one.
+         *
+         * What may clear up answers `dispatch-pending/retry` or `dispatch-pending/clock`, also when no
+         * approval is kept: call it again later.
          */
     @Throws(PubkyCoreException::class) fun `dispatchResume`(`secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.UInt {
             return FfiConverterUInt.lift(

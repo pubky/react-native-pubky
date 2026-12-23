@@ -3781,13 +3781,14 @@ public func dispatchEnrolledApps(publicKey: String, storeDir: String, storeKey: 
 }
 /**
  * The ID of this install's signer for the identity of `secret_key` (hex), or `None` before its
- * first approval. Keep it in device-only secure storage beside `store_key`: if the records in
+ * first approval, and after one that answered [`REFUSED_FIRST_ACCOUNT_PRESENT`]: then an ID kept
+ * from before stays. Keep it in device-only secure storage beside `store_key`: if the records in
  * `store_dir` get lost, an `identity.json` that names it says that this install was the signer.
  * The ID is 16 bytes in lowercase hex, while `signer` in `identity.json` is base64url without
- * padding: decode both and compare the bytes. Read it again after each approval, after
- * [`dispatch_restore`] or [`dispatch_take_over_signing`] answered `signing`, and after a
- * [`dispatch_resume`] that succeeded, which may have finished one of them: a new install has a new
- * ID. Sends nothing.
+ * padding: decode both and compare the bytes. A restore or take-over can give this install a new
+ * ID, also when it was interrupted, and any other call may finish it. So read it at each start and
+ * after every approval, [`dispatch_resume`], [`dispatch_restore`], [`dispatch_take_over_signing`]
+ * and [`dispatch_revoke_app`], also after one that failed, and keep the ID. Sends nothing.
  */
 public func dispatchInstallId(secretKey: String, storeDir: String, storeKey: String)throws  -> String?  {
     return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
@@ -3825,8 +3826,8 @@ public func dispatchInstallId(secretKey: String, storeDir: String, storeKey: Str
  *
  * After an error or an interruption, call it again: it finishes what it started. So does the next
  * [`dispatch_resume`], approval or [`dispatch_revoke_app`], once the signer's records have it;
- * `reconnect` then comes with the next call of this one. After `signing`, read
- * [`dispatch_install_id`] again.
+ * `reconnect` then comes with the next call of this one. Read [`dispatch_install_id`] after each
+ * call, also after one that failed.
  */
 public func dispatchRestore(secretKey: String, storeDir: String, storeKey: String, remembered: String?, confirmed: String? = nil)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
@@ -3849,6 +3850,9 @@ public func dispatchRestore(secretKey: String, storeDir: String, storeKey: Strin
  * identity with a [`dispatch_install_id`], success also says that this install signs for it: while
  * another one does, the answer is [`REFUSED_OTHER_SIGNER`]. When the approval that should enroll
  * the identity ended before that, success only says that nothing is left to do until the next one.
+ *
+ * What may clear up answers `dispatch-pending/retry` or `dispatch-pending/clock`, also when no
+ * approval is kept: call it again later.
  */
 public func dispatchResume(secretKey: String, storeDir: String, storeKey: String)throws  -> UInt32  {
     return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypePubkyCoreError_lift) {
@@ -4441,13 +4445,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_pubkycore_checksum_func_dispatch_enrolled_apps() != 17309) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pubkycore_checksum_func_dispatch_install_id() != 10145) {
+    if (uniffi_pubkycore_checksum_func_dispatch_install_id() != 35103) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pubkycore_checksum_func_dispatch_restore() != 57145) {
+    if (uniffi_pubkycore_checksum_func_dispatch_restore() != 51159) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_pubkycore_checksum_func_dispatch_resume() != 24852) {
+    if (uniffi_pubkycore_checksum_func_dispatch_resume() != 23292) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pubkycore_checksum_func_dispatch_review_request() != 25917) {
