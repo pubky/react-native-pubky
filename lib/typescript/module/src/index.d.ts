@@ -393,16 +393,16 @@ export declare function dispatchTakeOverSigning(secretKey: string, storeDir: str
  *
  * Apps that a restore or take-over kept connected are listed too. One without an active Homeserver
  * grant has no known client ID: it is listed as `dispatch-app:<App ID>`, and `dispatchRevokeApp`
- * takes that in place of a client ID.
+ * takes that in place of a client ID, also once the client ID is known.
  */
 export declare function dispatchEnrolledApps(publicKey: string, storeDir: string, storeKey: string): Promise<Result<string[]>>;
 /**
  * Whether this device has Dispatch work for the app `clientId` of the identity `publicKey`: an
  * enrollment an approval gave it, an approval kept but not signed yet, or a revocation kept for
  * `dispatchResume`. When true, revoking its access should also call `dispatchRevokeApp`, which
- * revokes or cancels that work. While a restore or take-over is unfinished, it is true for every
- * app, and `dispatchRevokeApp` finds out. Needs no secret key; an empty `storeKey` means this
- * device has no signer store yet.
+ * revokes or cancels that work. While a restore or take-over is unfinished, or an app is listed as
+ * `dispatch-app:<App ID>`, it is true for every app, and `dispatchRevokeApp` finds out. Needs no
+ * secret key; an empty `storeKey` means this device has no signer store yet.
  */
 export declare function dispatchAppEnrolled(clientId: string, publicKey: string, storeDir: string, storeKey: string): Promise<Result<boolean>>;
 /**

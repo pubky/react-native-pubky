@@ -674,7 +674,7 @@ if (enrolled.value) {
   revocation, a request for the label is kept and answered with the pending code `retry`.
 - After a restore or take-over, an app that stays connected without a Homeserver grant has no known
   client ID. `dispatchEnrolledApps` and `dispatchLabelHolder` name it as `dispatch-app:<App ID>`, and
-  `dispatchRevokeApp` takes that in place of a client ID.
+  `dispatchRevokeApp` takes that in place of a client ID, also once the client ID is known.
 - Save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only secure storage, beside
   `storeKey`: after each approval, each time `dispatchRestore` or `dispatchTakeOverSigning`
   returned `signing`, and after each `dispatchResume` that succeeded, because a new install has a
@@ -698,9 +698,15 @@ if (enrolled.value) {
 - After an interruption or a `dispatchPending` error, make the same call again: it finishes what it
   started. `dispatchResume` finishes it too, but returns only a count: save the ID then, and call
   `dispatchRestore` with it for `reconnect`, as shown above.
-- Don't repeat it by yourself after another error. The refusal `restore` means that the
-  signer's records are damaged or that the Dispatch needs a newer signer. A Dispatch that fails for
-  a moment can give the same answer, so let the user try again later.
+- Don't repeat it by yourself after another error. The refusal `restore` means that this device
+  can't sign for the identity: the signer's records are damaged, a file on the Homeserver can't be
+  read or the Dispatch needs a newer signer. Approvals, resumes and revocations answer it too, for
+  damaged records and before the first enrollment for such a file. A Dispatch that fails for a
+  moment can give the same answer to a restore or take-over, so let the user try again later. With
+  damaged records only an empty folder and a new `storeKey` help.
+- `dispatchTakeOverSigning` also answers `restore` when this device's own unfinished first
+  enrollment is for another Dispatch than the account. Let the user approve a request: it is
+  refused with `other-signer` or `first-enrollment-changed`, and the take-over goes on after that.
 - The refusal `store` can come from every call that opens the store: it was made with another key or
   is damaged, and it stays so. Go on with an empty folder and a new `storeKey`, and call
   `dispatchRestore` with the saved ID. An error without a code can clear up, as when the folder can't
@@ -709,8 +715,8 @@ if (enrolled.value) {
   `dispatchPending` error. After any other error the app is still enrolled: let the user try again.
   After `other-signer` that can't help on this device: the user revokes the app on the device or in
   the app that manages the identity.
-  While a restore or take-over is unfinished, only the grants tell which apps are the client's, and
-  `dispatchAppEnrolled` answers `true` for every app.
+  While a restore or take-over is unfinished, or an app is listed as `dispatch-app:<App ID>`, only
+  the grants tell which apps are the client's, and `dispatchAppEnrolled` answers `true` for every app.
 
 ```js
 // After the user asked this device to manage the identity. dispatchRestore asks the same way.
