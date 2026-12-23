@@ -651,11 +651,13 @@ it('restores the signer this install was and names the apps to connect again', a
   native.dispatchRestore
     .mockResolvedValueOnce('{"state":"other","reconnect":[]}')
     .mockResolvedValueOnce('{"state":"signing","reconnect":["to.bitkit"]}')
-    .mockRejectedValueOnce(new Error('dispatch-refused/restore: records'));
+    .mockRejectedValueOnce(new Error('dispatch-refused/restore: records'))
+    .mockRejectedValueOnce(new Error('dispatch-refused/store: wrong key'));
 
   const other = await dispatchRestore('secret', '/store', 'key', undefined);
   const restored = await dispatchRestore('secret', '/store', 'key', 'id');
   const failed = await dispatchRestore('secret', '/store', 'key', 'id');
+  const closed = await dispatchRestore('secret', '/store', 'key', 'id');
 
   expect(native.dispatchRestore.mock.calls.slice(0, 2)).toEqual([
     ['secret', '/store', 'key', null, null],
@@ -670,6 +672,7 @@ it('restores the signer this install was and names the apps to connect again', a
     reconnect: ['to.bitkit'],
   });
   expect(failed.isErr() && dispatchRefusal(failed.error)).toBe('restore');
+  expect(closed.isErr() && dispatchRefusal(closed.error)).toBe('store');
 });
 
 it('takes signing over and names the apps to connect again', async () => {
@@ -747,6 +750,9 @@ it('lists the enrolled apps and names the one that holds a shop label', async ()
   });
   expect(dispatchRefusal(taken('shop.example'))).toBe('label-taken');
   expect(dispatchLabelHolder(taken('shop.example'))).toBe('shop.example');
+  expect(dispatchLabelHolder(taken('dispatch-app:y1a'))).toBe(
+    'dispatch-app:y1a'
+  );
   // An app chooses its client ID.
   expect(dispatchLabelHolder(taken('shop\r\nexample'))).toBe('shop\r\nexample');
   expect(dispatchRefusal(taken(''))).toBe('label-taken');
@@ -790,15 +796,11 @@ it('bridges Dispatch app revocation and reads refusal codes', async () => {
   expect(
     dispatchRefusal({ message: 'dispatch-refused/other-signer: signer' })
   ).toBe('other-signer');
-  for (const code of [
-    'first-enrollment-held',
-    'first-enrollment-expired',
-    'first-enrollment-changed',
-  ]) {
-    expect(
-      dispatchRefusal({ message: `dispatch-refused/${code}: signer` })
-    ).toBe(code);
-  }
+  expect(
+    dispatchRefusal({
+      message: 'dispatch-refused/first-enrollment-changed: signer',
+    })
+  ).toBe('first-enrollment-changed');
   expect(dispatchRefusal({ message: 'dispatch-refused/new-thing: x' })).toBe(
     undefined
   );

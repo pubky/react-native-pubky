@@ -229,11 +229,9 @@ export interface DispatchEnrollmentReview {
  */
 export declare function isDispatchEnrollmentUrl(authUrl: string): boolean;
 /** Why the Dispatch signer refused a request, for a message in the user's language. */
-export type DispatchRefusal = 'no-dispatch' | 'other-pubky' | 'outside-paths' | 'signature' | 'link' | 'origin' | 'request'
-/** The Dispatch refused the first enrollment. Approving again tries it once more. */
- | 'first-enrollment-held'
-/** The first enrollment expired before the Dispatch took it. This device can't redo it yet. */
- | 'first-enrollment-expired'
+export type DispatchRefusal = 'no-dispatch' | 'other-pubky' | 'outside-paths' | 'signature'
+/** Also when the app and this signer are on versions that write the request differently. */
+ | 'link' | 'origin' | 'request'
 /**
  * The identity's Dispatch account changed meanwhile, most likely by another app or device.
  * `dispatchTakeOverSigning` is the way on.
@@ -260,7 +258,13 @@ export type DispatchRefusal = 'no-dispatch' | 'other-pubky' | 'outside-paths' | 
  * the Dispatch needs a newer signer. Don't repeat the call by yourself. The user can try again
  * later, as a Dispatch that fails for a moment can give the same answer.
  */
- | 'restore';
+ | 'restore'
+/**
+ * The store in `storeDir` can't be read with `storeKey`: it was made with another key, or it is
+ * damaged. It stays so. Go on with an empty folder and a new key, and call `dispatchRestore`.
+ * An error without a code can clear up, as when the folder can't be reached.
+ */
+ | 'store';
 /**
  * A saved Dispatch operation is still pending. For `unconfirmed` the grant may
  * already have reached the requesting app. Check that original request. Never
@@ -278,7 +282,10 @@ export declare function dispatchPending(error: {
 export declare function dispatchRefusal(error: {
     message: string;
 }): DispatchRefusal | undefined;
-/** The client ID of the connected app a `label-taken` refusal names, when this device knows it. */
+/**
+ * The connected app a `label-taken` refusal names, as `dispatchEnrolledApps` lists it, or
+ * `undefined` when this device doesn't know it.
+ */
 export declare function dispatchLabelHolder(error: {
     message: string;
 }): string | undefined;
@@ -307,15 +314,19 @@ export declare function dispatchApproveRequest(authUrl: string, secretKey: strin
  * Finish approvals, revocations, restores and take-overs that were interrupted, and run the
  * Dispatch signer's periodic work. Returns how many approvals this call sent, not those an earlier
  * one did. Call it at start and from time to time.
+ *
+ * It doesn't tell when it finished a restore or take-over. After a success, read
+ * `dispatchInstallId` again. When the ID is a new one, save it and call `dispatchRestore` with it:
+ * this install signs already then, and `reconnect` names the apps to connect again.
  */
 export declare function dispatchResume(secretKey: string, storeDir: string, storeKey: string): Promise<Result<number>>;
 /**
  * The ID of this install's signer for the identity of `secretKey` (hex), or `undefined` before its
  * first approval. Keep it in device-only secure storage, beside `storeKey`, and read it again after
- * each approval, and after `dispatchRestore` or `dispatchTakeOverSigning` returned `signing`: if the
- * store gets lost, an identity whose `identity.json` names this ID was managed by this install. It
- * is 16 bytes in hex, and `signer` in that file is base64url without padding: compare the bytes.
- * Sends nothing.
+ * each approval, after `dispatchRestore` or `dispatchTakeOverSigning` returned `signing`, and after
+ * `dispatchResume` succeeded: if the store gets lost, an identity whose `identity.json` names this ID
+ * was managed by this install. It is 16 bytes in hex, and `signer` in that file is base64url without
+ * padding: compare the bytes. Sends nothing.
  */
 export declare function dispatchInstallId(secretKey: string, storeDir: string, storeKey: string): Promise<Result<string | undefined>>;
 /** What `dispatchTakeOverSigning` found or did. */
@@ -379,15 +390,19 @@ export declare function dispatchTakeOverSigning(secretKey: string, storeDir: str
  * `dispatchRevokeApp` disconnects it too. An app whose approval isn't signed yet, or whose
  * revocation is under way, isn't listed. Needs no secret key; an empty `storeKey` means this
  * device has no signer store yet.
+ *
+ * Apps that a restore or take-over kept connected are listed too. One without an active Homeserver
+ * grant has no known client ID: it is listed as `dispatch-app:<App ID>`, and `dispatchRevokeApp`
+ * takes that in place of a client ID, also once the client ID is known.
  */
 export declare function dispatchEnrolledApps(publicKey: string, storeDir: string, storeKey: string): Promise<Result<string[]>>;
 /**
  * Whether this device has Dispatch work for the app `clientId` of the identity `publicKey`: an
  * enrollment an approval gave it, an approval kept but not signed yet, or a revocation kept for
  * `dispatchResume`. When true, revoking its access should also call `dispatchRevokeApp`, which
- * revokes or cancels that work. While a restore or take-over is unfinished, it is true for every
- * app, and `dispatchRevokeApp` finds out. Needs no secret key; an empty `storeKey` means this
- * device has no signer store yet.
+ * revokes or cancels that work. While a restore or take-over is unfinished, or an app is listed as
+ * `dispatch-app:<App ID>`, it is true for every app, and `dispatchRevokeApp` finds out. Needs no
+ * secret key; an empty `storeKey` means this device has no signer store yet.
  */
 export declare function dispatchAppEnrolled(clientId: string, publicKey: string, storeDir: string, storeKey: string): Promise<Result<boolean>>;
 /**
@@ -397,7 +412,8 @@ export declare function dispatchAppEnrolled(clientId: string, publicKey: string,
  * this fails. A failure with `dispatchPending` keeps the revocation, and `dispatchResume`
  * finishes it later without telling which app; go on revoking the app's Homeserver access
  * then, since its enrollment is on its way out. After any other error the app is still enrolled:
- * leave its Homeserver grants alone, and let the user try again.
+ * leave its Homeserver grants alone, and let the user try again. After `other-signer` that can't
+ * help on this device: the user revokes the app where the identity is managed.
  */
 export declare function dispatchRevokeApp(clientId: string, secretKey: string, storeDir: string, storeKey: string): Promise<Result<boolean>>;
 /** Revoke a grant. Revoking a `parent` also revokes its children. */
