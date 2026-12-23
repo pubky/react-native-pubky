@@ -726,7 +726,9 @@ if (enrolled.value) {
   read or the Dispatch needs a newer signer. Approvals, resumes and revocations answer it too, for
   damaged records and before the first enrollment for such a file. A Dispatch that fails for a
   moment can give the same answer to a restore or take-over, so let the user try again later. With
-  damaged records only an empty folder and a new `storeKey` help.
+  damaged records only an empty folder and a new `storeKey` help. A signer backup or an
+  `identity.json` that can't be read may come from another install: the user goes on there, or
+  removes the file if no other install signs for the identity.
 - `dispatchTakeOverSigning` also answers `restore` when this device's own unfinished first
   enrollment is for another Dispatch than the account. Let the user approve a request: it is
   refused with `other-signer` or `first-enrollment-changed`, and the take-over goes on after that.

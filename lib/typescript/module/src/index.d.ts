@@ -254,9 +254,11 @@ export type DispatchRefusal = 'no-dispatch' | 'other-pubky' | 'outside-paths' | 
  */
  | 'label-taken'
 /**
- * `dispatchRestore` or `dispatchTakeOverSigning` can't go on: the signer's records are damaged, or
- * the Dispatch needs a newer signer. Don't repeat the call by yourself. The user can try again
- * later, as a Dispatch that fails for a moment can give the same answer.
+ * This device can't sign for the identity: the signer's records are damaged, the signer's backup or
+ * `identity.json` can't be read, or the Dispatch needs a newer signer. Approvals, resumes and
+ * revocations answer it too, not only `dispatchRestore` and `dispatchTakeOverSigning`. Don't repeat
+ * the call by yourself. The user can try a restore or take-over again later, as a Dispatch that
+ * fails for a moment can give the same answer.
  */
  | 'restore'
 /**
@@ -423,6 +425,7 @@ export declare function dispatchAppEnrolled(clientId: string, publicKey: string,
 /**
  * Revoke at the identity's Dispatch the enrollments an approval on this device gave the app
  * `clientId`, once the user confirmed revoking its access. Resolves whether there was one.
+ * `clientId` can be any name `dispatchEnrolledApps` lists, `dispatch-app:<App ID>` included.
  * The decision is kept from the start: the app's App IDs are never approved again, even when
  * this fails. A failure with `dispatchPending` keeps the revocation, and `dispatchResume`
  * finishes it later without telling which app; go on revoking the app's Homeserver access
