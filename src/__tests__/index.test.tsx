@@ -638,6 +638,8 @@ it('lists the enrolled apps and names the one that holds a shop label', async ()
   });
   expect(dispatchRefusal(taken('shop.example'))).toBe('label-taken');
   expect(dispatchLabelHolder(taken('shop.example'))).toBe('shop.example');
+  // An app chooses its client ID.
+  expect(dispatchLabelHolder(taken('shop\r\nexample'))).toBe('shop\r\nexample');
   expect(dispatchRefusal(taken(''))).toBe('label-taken');
   expect(dispatchLabelHolder(taken(''))).toBeUndefined();
   expect(
