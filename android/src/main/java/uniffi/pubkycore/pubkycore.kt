@@ -1521,16 +1521,16 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pubkycore_checksum_func_derive_grant_encryption_key() != 46496.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pubkycore_checksum_func_dispatch_app_enrolled() != 21008.toShort()) {
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_app_enrolled() != 62004.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_dispatch_approve_request() != 50269.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pubkycore_checksum_func_dispatch_enrolled_apps() != 12576.toShort()) {
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_enrolled_apps() != 17309.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pubkycore_checksum_func_dispatch_install_id() != 41597.toShort()) {
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_install_id() != 10145.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_dispatch_restore() != 57145.toShort()) {
@@ -4608,8 +4608,9 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
          * `public_key` (z-base-32), so revoking its access should also revoke the enrollment with
          * [`dispatch_revoke_app`]. Needs no secret key. An empty `store_key` means no store yet.
          *
-         * While a restore or take-over is unfinished, the apps it brings aren't known yet, and the answer
-         * is `true` for every app: [`dispatch_revoke_app`] finds out.
+         * While a restore or take-over is unfinished, or [`dispatch_enrolled_apps`] lists an app by its App
+         * ID, that app can be anyone's, and the answer is `true` for every app: [`dispatch_revoke_app`]
+         * finds out.
          */
     @Throws(PubkyCoreException::class) fun `dispatchAppEnrolled`(`clientId`: kotlin.String, `publicKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.Boolean {
             return FfiConverterBoolean.lift(
@@ -4652,7 +4653,7 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
          * A restore or take-over learns an app's client ID from its active Homeserver grant. Without one,
          * as when the user disconnected the app while the Dispatch couldn't be reached, the app is listed
          * as `dispatch-app:<App ID in z-base-32>`, and [`dispatch_revoke_app`] takes that like a client
-         * ID.
+         * ID, also once the client ID is known.
          */
     @Throws(PubkyCoreException::class) fun `dispatchEnrolledApps`(`publicKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): List<kotlin.String> {
             return FfiConverterSequenceString.lift(
@@ -4669,9 +4670,10 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
          * first approval. Keep it in device-only secure storage beside `store_key`: if the records in
          * `store_dir` get lost, an `identity.json` that names it says that this install was the signer.
          * The ID is 16 bytes in lowercase hex, while `signer` in `identity.json` is base64url without
-         * padding: decode both and compare the bytes. Read it again after each approval, and after
-         * [`dispatch_restore`] or [`dispatch_take_over_signing`] answered `signing`: a new install has a
-         * new ID. Sends nothing.
+         * padding: decode both and compare the bytes. Read it again after each approval, after
+         * [`dispatch_restore`] or [`dispatch_take_over_signing`] answered `signing`, and after a
+         * [`dispatch_resume`] that succeeded, which may have finished one of them: a new install has a new
+         * ID. Sends nothing.
          */
     @Throws(PubkyCoreException::class) fun `dispatchInstallId`(`secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.String? {
             return FfiConverterOptionalString.lift(
