@@ -321,18 +321,26 @@ export declare function dispatchApproveRequest(authUrl: string, secretKey: strin
  * Dispatch signer's periodic work. Returns how many approvals this call sent, not those an earlier
  * one did. Call it at start and from time to time.
  *
- * It doesn't tell when it finished a restore or take-over. After a success, read
- * `dispatchInstallId` again. When the ID is a new one, save it and call `dispatchRestore` with it:
- * this install signs already then, and `reconnect` names the apps to connect again.
+ * What may clear up answers the `dispatchPending` code `retry` or `clock`, also when no approval is
+ * kept: call it again later.
+ *
+ * It doesn't tell when it finished a restore or take-over. Read `dispatchInstallId` after each call,
+ * also after one that failed. When the ID is a new one, save it. After a success also call
+ * `dispatchRestore` with it: this install signs already then, and `reconnect` names the apps to
+ * connect again.
  */
 export declare function dispatchResume(secretKey: string, storeDir: string, storeKey: string): Promise<Result<number>>;
 /**
  * The ID of this install's signer for the identity of `secretKey` (hex), or `undefined` before its
- * first approval. Keep it in device-only secure storage, beside `storeKey`, and read it again after
- * each approval, after `dispatchRestore` or `dispatchTakeOverSigning` returned `signing`, and after
- * `dispatchResume` succeeded: if the store gets lost, an identity whose `identity.json` names this ID
- * was managed by this install. It is 16 bytes in hex, and `signer` in that file is base64url without
- * padding: compare the bytes. Sends nothing.
+ * first approval, and after one refused with `first-account-present`: then an ID saved before stays.
+ * Keep it in device-only secure storage, beside `storeKey`: if the store gets lost, an identity whose
+ * `identity.json` names this ID was managed by this install. It is 16 bytes in hex, and `signer` in
+ * that file is base64url without padding: compare the bytes.
+ *
+ * A restore or take-over can give this install a new ID, also when it was interrupted, and any other
+ * call may finish it. So read it at each start and after every `dispatchApproveRequest`,
+ * `dispatchResume`, `dispatchRestore`, `dispatchTakeOverSigning` and `dispatchRevokeApp`, also after
+ * one that failed, and save the ID when it is a new one. Sends nothing.
  */
 export declare function dispatchInstallId(secretKey: string, storeDir: string, storeKey: string): Promise<Result<string | undefined>>;
 /** What `dispatchTakeOverSigning` found or did. */
@@ -380,7 +388,7 @@ export type DispatchRestored = DispatchTakenOver
  * empty here: after a reinstall, generate a new one first. `confirmed` is the `survey` of a
  * `confirm` answer the user agreed to.
  *
- * After `signing`, save `dispatchInstallId` again: a new install has a new ID. After an
+ * After each call, also after one that failed, save the ID `dispatchInstallId` returns. After an
  * interruption or a `dispatchPending` error, call it again: it finishes what it started.
  */
 export declare function dispatchRestore(secretKey: string, storeDir: string, storeKey: string, remembered: string | undefined, confirmed?: string): Promise<Result<DispatchRestored>>;
