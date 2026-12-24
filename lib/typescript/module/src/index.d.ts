@@ -254,9 +254,11 @@ export type DispatchRefusal = 'no-dispatch' | 'other-pubky' | 'outside-paths' | 
  */
  | 'label-taken'
 /**
- * `dispatchRestore` or `dispatchTakeOverSigning` can't go on: the signer's records are damaged, or
- * the Dispatch needs a newer signer. Don't repeat the call by yourself. The user can try again
- * later, as a Dispatch that fails for a moment can give the same answer.
+ * This device can't sign for the identity: the signer's records are damaged, the signer's backup or
+ * `identity.json` can't be read, or the Dispatch needs a newer signer. Approvals, resumes and
+ * revocations answer it too, not only `dispatchRestore` and `dispatchTakeOverSigning`. Don't repeat
+ * the call by yourself. The user can try a restore or take-over again later, as a Dispatch that
+ * fails for a moment can give the same answer.
  */
  | 'restore'
 /**
@@ -264,7 +266,13 @@ export type DispatchRefusal = 'no-dispatch' | 'other-pubky' | 'outside-paths' | 
  * damaged. It stays so. Go on with an empty folder and a new key, and call `dispatchRestore`.
  * An error without a code can clear up, as when the folder can't be reached.
  */
- | 'store';
+ | 'store'
+/**
+ * A newer version of the signer wrote this device's signer records, the signer's backup or
+ * `identity.json`. Keep `storeDir` and `storeKey`, and tell the user to update the app: the updated
+ * one makes the same call. A revocation stays kept, and can have reached the Dispatch already.
+ */
+ | 'update-required';
 /**
  * A saved Dispatch operation is still pending. For `unconfirmed` the grant may
  * already have reached the requesting app. Check that original request. Never
@@ -315,18 +323,30 @@ export declare function dispatchApproveRequest(authUrl: string, secretKey: strin
  * Dispatch signer's periodic work. Returns how many approvals this call sent, not those an earlier
  * one did. Call it at start and from time to time.
  *
- * It doesn't tell when it finished a restore or take-over. After a success, read
- * `dispatchInstallId` again. When the ID is a new one, save it and call `dispatchRestore` with it:
- * this install signs already then, and `reconnect` names the apps to connect again.
+ * What may clear up answers the `dispatchPending` code `retry` or `clock`, also when no approval is
+ * kept: call it again later.
+ *
+ * It doesn't tell when it finished a restore or take-over, and `dispatchApproveRequest` and
+ * `dispatchRevokeApp` can finish one too. So save a flag before each `dispatchRestore` and
+ * `dispatchTakeOverSigning`, and clear it once one of them returned `signing` and the user saw
+ * `reconnect`. While it is set, call `dispatchRestore` with the saved ID after each resume that
+ * succeeded: `reconnect` names the apps to connect again.
  */
 export declare function dispatchResume(secretKey: string, storeDir: string, storeKey: string): Promise<Result<number>>;
 /**
  * The ID of this install's signer for the identity of `secretKey` (hex), or `undefined` before its
- * first approval. Keep it in device-only secure storage, beside `storeKey`, and read it again after
- * each approval, after `dispatchRestore` or `dispatchTakeOverSigning` returned `signing`, and after
- * `dispatchResume` succeeded: if the store gets lost, an identity whose `identity.json` names this ID
- * was managed by this install. It is 16 bytes in hex, and `signer` in that file is base64url without
- * padding: compare the bytes. Sends nothing.
+ * first approval, and after one refused with `first-account-present`: then an ID saved before stays.
+ * Keep it in device-only secure storage, beside `storeKey`: if the store gets lost, an identity whose
+ * `identity.json` names this ID was managed by this install. It is 16 bytes in hex, and `signer` in
+ * that file is base64url without padding: compare the bytes.
+ *
+ * A restore or take-over can give this install a new ID, also when it was interrupted, and any other
+ * call may finish it. So read it after every `dispatchApproveRequest`, `dispatchResume`,
+ * `dispatchRestore`, `dispatchTakeOverSigning` and `dispatchRevokeApp`. Replace an ID saved before only
+ * after a call that shows that this install signed: an approval that succeeded, a resume that returned
+ * more than 0, a restore or take-over that returned `signing`. After any other call, also a revocation
+ * that returned `true`, save the new ID only if there is none yet: its signer may never have signed
+ * anything, and `dispatchRestore` needs the ID from before. Sends nothing.
  */
 export declare function dispatchInstallId(secretKey: string, storeDir: string, storeKey: string): Promise<Result<string | undefined>>;
 /** What `dispatchTakeOverSigning` found or did. */
@@ -374,8 +394,8 @@ export type DispatchRestored = DispatchTakenOver
  * empty here: after a reinstall, generate a new one first. `confirmed` is the `survey` of a
  * `confirm` answer the user agreed to.
  *
- * After `signing`, save `dispatchInstallId` again: a new install has a new ID. After an
- * interruption or a `dispatchPending` error, call it again: it finishes what it started.
+ * After each call, read `dispatchInstallId`. The ID saved before is replaced only after `signing`.
+ * After an interruption or a `dispatchPending` error, call it again: it finishes what it started.
  */
 export declare function dispatchRestore(secretKey: string, storeDir: string, storeKey: string, remembered: string | undefined, confirmed?: string): Promise<Result<DispatchRestored>>;
 /**
@@ -408,10 +428,11 @@ export declare function dispatchAppEnrolled(clientId: string, publicKey: string,
 /**
  * Revoke at the identity's Dispatch the enrollments an approval on this device gave the app
  * `clientId`, once the user confirmed revoking its access. Resolves whether there was one.
+ * `clientId` can be any name `dispatchEnrolledApps` lists, `dispatch-app:<App ID>` included.
  * The decision is kept from the start: the app's App IDs are never approved again, even when
  * this fails. A failure with `dispatchPending` keeps the revocation, and `dispatchResume`
  * finishes it later without telling which app; go on revoking the app's Homeserver access
- * then, since its enrollment is on its way out. After any other error the app is still enrolled:
+ * then, since its enrollment is on its way out. After any other error the app can still be enrolled:
  * leave its Homeserver grants alone, and let the user try again. After `other-signer` that can't
  * help on this device: the user revokes the app where the identity is managed.
  */
