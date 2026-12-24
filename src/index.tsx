@@ -1028,7 +1028,8 @@ export async function dispatchAppEnrolled(
  * `clientId`, once the user confirmed revoking its access. Resolves whether there was one.
  * `clientId` can be any name `dispatchEnrolledApps` lists, also `dispatch-app:<App ID in z-base-32>`.
  * That form, with the `appId` of a review, revokes a single app also when others have the same client
- * ID.
+ * ID, but only once its approval is signed. An approval that is still kept stays, and this resolves
+ * `false`: only the client ID cancels it, and revokes the client's other apps too.
  * The decision is kept from the start: the app's App IDs are never approved again, even when
  * this fails. A failure with `dispatchPending` keeps the revocation, and `dispatchResume`
  * finishes it later without telling which app; go on revoking the app's Homeserver access

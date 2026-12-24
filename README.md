@@ -708,7 +708,10 @@ if (enrolled.value) {
   client ID is being revoked.
 - An approval never replaces another app of the same client ID: the user can have the app on two
   phones. `dispatchRevokeApp` with the client ID revokes both, and with `dispatch-app:` and the `appId`
-  of the review, which is in z-base-32, that one alone.
+  of the review, which is in z-base-32, that one alone. That works once the approval is signed. While it
+  is only kept, `dispatchAppEnrolled` and `dispatchRevokeApp` can answer `false` for the App ID, and a
+  later `dispatchResume` still connects the app. Only the client ID cancels such an approval, and it
+  revokes the client's other apps too: say so before the user confirms.
 - Save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only secure storage, beside
   `storeKey`. Read it after every `dispatchApproveRequest`, `dispatchResume`, `dispatchRestore`,
   `dispatchTakeOverSigning` and `dispatchRevokeApp`: a restore or take-over can give this install a
