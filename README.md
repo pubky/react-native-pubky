@@ -622,7 +622,12 @@ const resumed = await dispatchResume(secretKey, storeDir, storeKey);
 await saveInstallId(resumed.isOk());
 // A restore or take-over was interrupted, or the user hasn't seen yet how it ended. `signHere` is shown
 // further below. After an error `restoring` stays set, and the next start tries again.
-if (saved.restoring) await signHere(restore);
+const last = saved.restoring ? await signHere(restore) : resumed;
+// Refused for good: no later start helps until the user does something, so say what.
+const refusal = last.isErr() ? dispatchRefusal(last.error) : undefined;
+if (refusal === 'update-required') tellToUpdateTheApp(); // keep `storeDir` and `storeKey`
+else if (refusal === 'store') await startWithANewStore(); // an empty folder, a new `storeKey`, then `signHere(restore)`
+else if (refusal) showWhy(last.error); // e.g. 'restore' or 'other-signer', see below
 ```
 
 When the user revokes access, save the identity and the exact Homeserver grant IDs
