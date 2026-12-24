@@ -230,11 +230,15 @@ export interface DispatchEnrollmentReview {
 export declare function isDispatchEnrollmentUrl(authUrl: string): boolean;
 /** Why the Dispatch signer refused a request, for a message in the user's language. */
 export type DispatchRefusal = 'no-dispatch' | 'other-pubky' | 'outside-paths' | 'signature'
-/** Also when the app and this signer are on versions that write the request differently. */
+/**
+ * Also when the app and this signer are on versions that write the request differently, and when
+ * the app's client ID starts with `dispatch-app:`.
+ */
  | 'link' | 'origin' | 'request'
 /**
- * The identity's Dispatch account changed meanwhile, most likely by another app or device.
- * `dispatchTakeOverSigning` is the way on.
+ * Another app or device set the identity up before this device could. It can be this app before a
+ * reinstall: go on with `dispatchRestore`, or else `dispatchTakeOverSigning`. Approving again is
+ * refused the same way.
  */
  | 'first-enrollment-changed'
 /**
@@ -334,18 +338,19 @@ export declare function dispatchApproveRequest(authUrl: string, secretKey: strin
  */
 export declare function dispatchResume(secretKey: string, storeDir: string, storeKey: string): Promise<Result<number>>;
 /**
- * The ID of this install's signer for the identity of `secretKey` (hex), or `undefined` before its
- * first approval, and after one refused with `first-account-present`: then an ID saved before stays.
- * Keep it in device-only secure storage, beside `storeKey`: if the store gets lost, an identity whose
- * `identity.json` names this ID was managed by this install. It is 16 bytes in hex, and `signer` in
- * that file is base64url without padding: compare the bytes.
+ * The ID of this install's signer for the identity of `secretKey` (hex), or `undefined` as long as
+ * this install signed nothing for it, for example after an approval refused with
+ * `first-account-present`: then an ID saved before stays. Keep it in device-only secure storage,
+ * beside `storeKey`: if the store gets lost, an identity whose `identity.json` names this ID was
+ * managed by this install. It is 16 bytes in hex, and `signer` in that file is base64url without
+ * padding: compare the bytes.
  *
  * A restore or take-over can give this install a new ID, also when it was interrupted, and any other
  * call may finish it. So read it after every `dispatchApproveRequest`, `dispatchResume`,
  * `dispatchRestore`, `dispatchTakeOverSigning` and `dispatchRevokeApp`. Replace an ID saved before only
  * after a call that succeeded: a restore or take-over that returned `signing`, a revocation that
- * returned `true`. After any other call, save the new ID only if there is none yet: its signer may
- * never have signed anything, and `dispatchRestore` needs the ID from before. Sends nothing.
+ * returned `true`. After any other call, save the new ID only if there is none yet: `identity.json`
+ * may still name the one from before, and `dispatchRestore` needs that one. Sends nothing.
  */
 export declare function dispatchInstallId(secretKey: string, storeDir: string, storeKey: string): Promise<Result<string | undefined>>;
 /** What `dispatchTakeOverSigning` found or did. */

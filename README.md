@@ -604,11 +604,11 @@ if (isDispatchEnrollmentUrl(authUrl)) {
   await saveInstallId(approved.isOk());
 }
 
-// Only a call that succeeded replaces the ID saved before. After any other, the new signer may never
-// have signed anything, and dispatchRestore needs the ID from before.
+// Only a call that succeeded replaces the ID saved before. After any other, identity.json may still name
+// the one from before, and dispatchRestore needs that one.
 async function saveInstallId(succeeded) {
   const installId = await dispatchInstallId(secretKey, storeDir, storeKey);
-  // Without an ID, the one saved before stays.
+  // Without an ID this install signed nothing yet: the one saved before stays.
   if (installId.isErr() || !installId.value) return;
   if (succeeded || !saved.installId) saved = await save({ ...saved, installId: installId.value });
 }
@@ -696,7 +696,8 @@ if (enrolled.value) {
   revocation, a request for the label is kept and answered with the pending code `retry`.
 - After a restore or take-over, an app that stays connected without a Homeserver grant has no known
   client ID. `dispatchEnrolledApps` and `dispatchLabelHolder` name it as `dispatch-app:<App ID>`, and
-  `dispatchRevokeApp` takes that in place of a client ID, also once the client ID is known.
+  `dispatchRevokeApp` takes that in place of a client ID, also once the client ID is known. So an app
+  whose own client ID starts with `dispatch-app:` is refused with `link`.
   If you learn the client ID from the app itself, for example because it runs on the same device,
   save it with `dispatchNameApp(appId, clientId, publicKey, storeDir, storeKey)`. `appId` is the
   App ID in hex. One revocation then covers every app of that client ID. `false` means that nothing
@@ -708,8 +709,9 @@ if (enrolled.value) {
   new ID, also when it was interrupted, and any of the other calls may finish it.
 - Replace an ID saved before only after a call that succeeded: a restore or take-over that returned
   `signing`, a revocation that returned `true`. After any other call, save the new ID only if there is
-  none yet. Its signer may never have signed anything, and `dispatchRestore` needs the ID from before.
-  After `first-account-present` there is no ID: the one saved before stays.
+  none yet: `identity.json` may still name the one from before, and `dispatchRestore` needs that one.
+- `dispatchInstallId` returns no ID as long as this install signed nothing for the identity, for example
+  after an approval refused with `first-account-present`. The ID saved before stays then.
 - If the store gets lost, an identity whose `identity.json` names the saved ID was managed by this
   install. The ID is 16 bytes in hex, `signer` in the file is base64url without padding: compare the
   bytes.
