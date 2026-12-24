@@ -687,8 +687,10 @@ if (enrolled.value) {
   `dispatchRestore` or `dispatchTakeOverSigning`: say so instead of offering the approval again.
 - `link` can also mean that the app and this signer are on versions that write the request
   differently. Both have to be on Paykit v0.2.0-rc6 or newer.
-  A link whose relay isn't at a public address, over HTTPS on port 443, is refused with `link`
-  too: a relay on `localhost` or in a local network can't get an approval.
+- A relay on `localhost` or in a local network can't get an approval. A link is refused with `link`
+  unless its relay is over HTTPS on port 443, and also when the relay's host is a private IP address. A
+  host name that leads to a private address, such as `localhost`, shows only when the approval is sent:
+  nothing goes to that relay, and the approval is kept for its hour with the pending code `retry`.
 - A shop's label belongs to one app. A request for a label that another connected app holds is
   refused with `label-taken`, and `dispatchLabelHolder(error)` names that app: the user
   disconnects it first. It may never have used its approval, and `listGrants` doesn't show it
