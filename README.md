@@ -628,10 +628,13 @@ await saveInstallId(resumed.isOk());
 // while the next start asks for the restore again.
 const refused = [resumed, restored].find((answer) => answer?.isErr() && dispatchRefusal(answer.error));
 const refusal = refused && dispatchRefusal(refused.error);
-// Refused for good: no later start helps until the user does something, so say what.
+// 'update-required' and 'store' last until the user does something. Others, like 'restore', can clear up.
 if (refusal === 'update-required') tellToUpdateTheApp(); // keep `storeDir` and `storeKey`
-else if (refusal === 'store') await startWithANewStore(); // an empty folder, a new `storeKey`, then `signHere(restore)`
-else if (refusal) showWhy(refused.error); // e.g. 'label-taken', 'restore' or 'other-signer', see below
+else if (refusal === 'store') {
+  // Saved before the store goes: if the app is closed meanwhile, the next start goes on with the restore.
+  saved = await save({ ...saved, restoring: true });
+  await startWithANewStore(); // an empty folder, a new `storeKey`, then `signHere(restore)`
+} else if (refusal) showWhy(refused.error); // e.g. 'label-taken', 'restore' or 'other-signer', see below
 ```
 
 When the user revokes access, save the identity and the exact Homeserver grant IDs
