@@ -673,6 +673,8 @@ export type DispatchRefusal =
    * A newer version of the signer wrote this device's signer records, the signer's backup or
    * `identity.json`. Keep `storeDir` and `storeKey`, and tell the user to update the app: the updated
    * one makes the same call. A revocation stays kept, and can have reached the Dispatch already.
+   * An approval gets this refusal too when a newer version connected the same app before: the app
+   * keeps its access, and it asks again after the update.
    */
   | 'update-required';
 
@@ -950,8 +952,9 @@ export async function dispatchTakeOverSigning(
  * The client IDs of the apps that approvals on this device enrolled for the identity `publicKey`.
  * They include an app that never used its approval, which `listGrants` doesn't show:
  * `dispatchRevokeApp` disconnects it too. An app whose approval isn't signed yet, or whose
- * revocation is under way, isn't listed. Needs no secret key; an empty `storeKey` means this
- * device has no signer store yet.
+ * revocation is under way, isn't listed. One that left by itself, as when the user unlinked the
+ * pubky in it, is listed until the next `dispatchResume`. Needs no secret key; an empty `storeKey`
+ * means this device has no signer store yet.
  *
  * Apps that a restore or take-over kept connected are listed too. One without an active Homeserver
  * grant has no known client ID: it is listed as `dispatch-app:<App ID>`, and `dispatchRevokeApp`
@@ -1022,7 +1025,8 @@ export async function dispatchAppEnrolled(
 /**
  * Revoke at the identity's Dispatch the enrollments an approval on this device gave the app
  * `clientId`, once the user confirmed revoking its access. Resolves whether there was one.
- * `clientId` can be any name `dispatchEnrolledApps` lists, `dispatch-app:<App ID>` included.
+ * `clientId` can be any name `dispatchEnrolledApps` lists, `dispatch-app:<App ID>` included. That one,
+ * with the `app_id` of a review, revokes a single app also when others have the same client ID.
  * The decision is kept from the start: the app's App IDs are never approved again, even when
  * this fails. A failure with `dispatchPending` keeps the revocation, and `dispatchResume`
  * finishes it later without telling which app; go on revoking the app's Homeserver access

@@ -696,6 +696,9 @@ if (enrolled.value) {
   App ID in hex. One revocation then covers every app of that client ID. `false` means that nothing
   changed: this device doesn't know the app or already has a client ID for it, or the app or that
   client ID is being revoked.
+- An approval never replaces another app of the same client ID: the user can have the app on two
+  phones. `dispatchRevokeApp` with the client ID revokes both, and with `dispatch-app:<App ID>`, the
+  `app_id` of the review, that one alone.
 - Save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only secure storage, beside
   `storeKey`. Read it after every `dispatchApproveRequest`, `dispatchResume`, `dispatchRestore`,
   `dispatchTakeOverSigning` and `dispatchRevokeApp`: a restore or take-over can give this install a
@@ -711,6 +714,7 @@ if (enrolled.value) {
 - `dispatchRestore(secretKey, storeDir, storeKey, rememberedId)` sets the signer up again after its
   store got lost, when the identity's Dispatch names the remembered ID. Otherwise it returns `other`
   and changes nothing. The connected apps stay connected as long as the signer's backup can be used.
+  Without it, those stay whose certificate the Dispatch or the app's record on the Homeserver shows.
   It needs a store key: after a reinstall, generate a new one first, as for the first approval.
 - `confirm` means that the backup can't be used, that going on disconnects apps, and that nothing
   was changed yet. Ask the user as shown below. Afterwards `reconnect` has the client IDs of the
@@ -753,7 +757,8 @@ if (enrolled.value) {
   the signer's backup or `identity.json`. `dispatchInstallId` and every call that signs can answer
   it. Keep `storeDir` and `storeKey`, and tell the user to update the app: the updated one makes the
   same call. A revocation can have reached the Dispatch already. It stays kept, and `dispatchResume`
-  finishes it after the update.
+  finishes it after the update. An approval gets this refusal too when a newer version connected the
+  same app before: the app keeps its access, and it asks again after the update.
 - Revoke an app's Homeserver grants only after `dispatchRevokeApp` returned a result or a
   `dispatchPending` error. After any other error the app can still be enrolled: let the user try again.
   After `other-signer` that can't help on this device: the user revokes the app on the device or in
