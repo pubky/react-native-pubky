@@ -341,9 +341,11 @@ export declare function dispatchResume(secretKey: string, storeDir: string, stor
  * that file is base64url without padding: compare the bytes.
  *
  * A restore or take-over can give this install a new ID, also when it was interrupted, and any other
- * call may finish it. So read it at each start and after every `dispatchApproveRequest`,
- * `dispatchResume`, `dispatchRestore`, `dispatchTakeOverSigning` and `dispatchRevokeApp`, also after
- * one that failed, and save the ID when it is a new one. Sends nothing.
+ * call may finish it. So read it after every `dispatchApproveRequest`, `dispatchResume`,
+ * `dispatchRestore`, `dispatchTakeOverSigning` and `dispatchRevokeApp`. Replace an ID saved before only
+ * after a call that succeeded: a restore or take-over that returned `signing`, a revocation that
+ * returned `true`. After any other call, save the new ID only if there is none yet: its signer may
+ * never have signed anything, and `dispatchRestore` needs the ID from before. Sends nothing.
  */
 export declare function dispatchInstallId(secretKey: string, storeDir: string, storeKey: string): Promise<Result<string | undefined>>;
 /** What `dispatchTakeOverSigning` found or did. */
@@ -391,8 +393,8 @@ export type DispatchRestored = DispatchTakenOver
  * empty here: after a reinstall, generate a new one first. `confirmed` is the `survey` of a
  * `confirm` answer the user agreed to.
  *
- * After each call, also after one that failed, save the ID `dispatchInstallId` returns. After an
- * interruption or a `dispatchPending` error, call it again: it finishes what it started.
+ * After each call, read `dispatchInstallId`. The ID saved before is replaced only after `signing`.
+ * After an interruption or a `dispatchPending` error, call it again: it finishes what it started.
  */
 export declare function dispatchRestore(secretKey: string, storeDir: string, storeKey: string, remembered: string | undefined, confirmed?: string): Promise<Result<DispatchRestored>>;
 /**

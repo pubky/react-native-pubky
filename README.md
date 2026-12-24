@@ -600,27 +600,30 @@ if (isDispatchEnrollmentUrl(authUrl)) {
     if (pending === 'unconfirmed') tellToCheckTheApp();
     // 'retry' and 'clock' can resume within the original approval window.
   }
-  await saveInstallId();
+  await saveInstallId(approved.isOk());
 }
 
-// Also after a call that failed: a restore or take-over gives this install a new ID before it is done.
-async function saveInstallId() {
+// Only a call that succeeded replaces the ID saved before. After any other, the new signer may never
+// have signed anything, and dispatchRestore needs the ID from before.
+async function saveInstallId(succeeded) {
   const installId = await dispatchInstallId(secretKey, storeDir, storeKey);
   // Without an ID, the one saved before stays.
-  if (installId.isOk() && installId.value) saved = await save({ ...saved, installId: installId.value });
+  if (installId.isErr() || !installId.value) return;
+  if (succeeded || !saved.installId) saved = await save({ ...saved, installId: installId.value });
 }
 
 // At startup with the key unlocked, resume work the signer has kept.
 // The count does not identify any approval or confirm a particular revocation.
 const resumed = await dispatchResume(secretKey, storeDir, storeKey);
-await saveInstallId();
+await saveInstallId(resumed.isOk());
 // `restoring` is saved before dispatchRestore and dispatchTakeOverSigning, as shown further below. It is
 // still set when one of them was interrupted. This resume or an earlier call can have finished it: this
 // install signs already then, and this call only names the apps to connect again.
 if (resumed.isOk() && saved.restoring) {
   const restored = await dispatchRestore(secretKey, storeDir, storeKey, saved.installId);
-  await saveInstallId();
-  if (restored.isOk() && restored.value.state === 'signing') {
+  const signs = restored.isOk() && restored.value.state === 'signing';
+  await saveInstallId(signs);
+  if (signs) {
     showAppsToConnectAgain(restored.value.reconnect);
     saved = await save({ ...saved, restoring: false });
   }
@@ -650,6 +653,7 @@ if (enrolled.isErr()) throw enrolled.error;
 if (enrolled.value) {
   // This also cancels a kept approval or finishes a kept revocation.
   const revoked = await dispatchRevokeApp(clientId, secretKey, storeDir, storeKey);
+  await saveInstallId(revoked.isOk() && revoked.value);
   if (revoked.isErr()) {
     const pending = dispatchPending(revoked.error);
     // A kept revocation can finish on resume. Otherwise stop and report the error.
@@ -693,13 +697,16 @@ if (enrolled.value) {
   client ID. `dispatchEnrolledApps` and `dispatchLabelHolder` name it as `dispatch-app:<App ID>`, and
   `dispatchRevokeApp` takes that in place of a client ID, also once the client ID is known.
 - Save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only secure storage, beside
-  `storeKey`: at each start and after every `dispatchApproveRequest`, `dispatchResume`,
-  `dispatchRestore`, `dispatchTakeOverSigning` and `dispatchRevokeApp`, also after one that failed.
-  A restore or take-over can give this install a new ID, also when it was interrupted, and any of
-  the other calls may finish it. If the store gets lost, an identity whose `identity.json` names this
-  ID was managed by this install. The ID is 16 bytes in hex, `signer` in the file is base64url
-  without padding: compare the bytes. After `first-account-present` there is no ID, as this install
-  signed nothing yet: keep the one saved before.
+  `storeKey`. Read it after every `dispatchApproveRequest`, `dispatchResume`, `dispatchRestore`,
+  `dispatchTakeOverSigning` and `dispatchRevokeApp`: a restore or take-over can give this install a
+  new ID, also when it was interrupted, and any of the other calls may finish it.
+- Replace an ID saved before only after a call that succeeded: a restore or take-over that returned
+  `signing`, a revocation that returned `true`. After any other call, save the new ID only if there is
+  none yet. Its signer may never have signed anything, and `dispatchRestore` needs the ID from before.
+  After `first-account-present` there is no ID: the one saved before stays.
+- If the store gets lost, an identity whose `identity.json` names the saved ID was managed by this
+  install. The ID is 16 bytes in hex, `signer` in the file is base64url without padding: compare the
+  bytes.
 - `dispatchRestore(secretKey, storeDir, storeKey, rememberedId)` sets the signer up again after its
   store got lost, when the identity's Dispatch names the remembered ID. Otherwise it returns `other`
   and changes nothing. The connected apps stay connected as long as the signer's backup can be used.
@@ -718,7 +725,8 @@ if (enrolled.value) {
   naming the apps to connect again. The install ID doesn't show that either, as it can stay the same.
   So save a flag before each `dispatchRestore` and `dispatchTakeOverSigning`, and clear it once one of
   them returned `signing` and the user saw `reconnect`. While it is set, call `dispatchRestore` with
-  the saved ID after a resume that succeeded, as shown above.
+  the saved ID after a resume that succeeded, as shown above. When the user declines after `confirm`,
+  put the flag back to what it was: that call changed nothing.
 - `dispatchResume` can answer the pending codes `retry` and `clock` also when no approval is kept, as
   when a server can't be reached. Nothing is lost: call it again later.
 - Don't repeat it by yourself after another error. The refusal `restore` means that this device
@@ -750,16 +758,21 @@ if (enrolled.value) {
 
 ```js
 // After the user asked this device to manage the identity. dispatchRestore works the same way.
+const { restoring } = saved;
 saved = await save({ ...saved, restoring: true });
 let taken = await dispatchTakeOverSigning(secretKey, storeDir, storeKey);
 while (taken.isOk() && taken.value.state === 'confirm') {
   // `lost` can be empty although apps are lost: ask then too, without names.
-  if (!(await userAcceptsLosing(taken.value.lost))) return;
+  if (!(await userAcceptsLosing(taken.value.lost))) {
+    saved = await save({ ...saved, restoring }); // nothing was changed
+    return;
+  }
   // Asks again if the account or the apps changed meanwhile.
   taken = await dispatchTakeOverSigning(secretKey, storeDir, storeKey, taken.value.survey);
 }
-await saveInstallId();
-if (taken.isOk() && taken.value.state === 'signing') {
+const signs = taken.isOk() && taken.value.state === 'signing';
+await saveInstallId(signs);
+if (signs) {
   showAppsToConnectAgain(taken.value.reconnect);
   saved = await save({ ...saved, restoring: false });
 }
