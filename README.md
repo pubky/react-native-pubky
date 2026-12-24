@@ -603,19 +603,20 @@ if (isDispatchEnrollmentUrl(authUrl)) {
   await saveInstallId(approved.isOk());
 }
 
-// Only a call that succeeded replaces the ID saved before. After any other, the new signer may never
-// have signed anything, and dispatchRestore needs the ID from before.
-async function saveInstallId(succeeded) {
+// Only a call that shows that this install signed replaces the ID saved before. After any other, the new
+// signer may never have signed anything, and dispatchRestore needs the ID from before.
+async function saveInstallId(signed) {
   const installId = await dispatchInstallId(secretKey, storeDir, storeKey);
   // Without an ID, the one saved before stays.
   if (installId.isErr() || !installId.value) return;
-  if (succeeded || !saved.installId) saved = await save({ ...saved, installId: installId.value });
+  if (signed || !saved.installId) saved = await save({ ...saved, installId: installId.value });
 }
 
 // At startup with the key unlocked, resume work the signer has kept.
 // The count does not identify any approval or confirm a particular revocation.
 const resumed = await dispatchResume(secretKey, storeDir, storeKey);
-await saveInstallId(resumed.isOk());
+// A resume that sent no approval may have dropped the only one, before it was signed.
+await saveInstallId(resumed.isOk() && resumed.value > 0);
 // `restoring` is saved before dispatchRestore and dispatchTakeOverSigning, as shown further below. It is
 // still set when one of them was interrupted. This resume or an earlier call can have finished it: this
 // install signs already then, and this call only names the apps to connect again.
@@ -653,7 +654,8 @@ if (enrolled.isErr()) throw enrolled.error;
 if (enrolled.value) {
   // This also cancels a kept approval or finishes a kept revocation.
   const revoked = await dispatchRevokeApp(clientId, secretKey, storeDir, storeKey);
-  await saveInstallId(revoked.isOk() && revoked.value);
+  // `true` can mean that it dropped an approval before it was signed, so it never replaces the ID.
+  await saveInstallId(false);
   if (revoked.isErr()) {
     const pending = dispatchPending(revoked.error);
     // A kept revocation can finish on resume. Otherwise stop and report the error.
@@ -700,9 +702,12 @@ if (enrolled.value) {
   `storeKey`. Read it after every `dispatchApproveRequest`, `dispatchResume`, `dispatchRestore`,
   `dispatchTakeOverSigning` and `dispatchRevokeApp`: a restore or take-over can give this install a
   new ID, also when it was interrupted, and any of the other calls may finish it.
-- Replace an ID saved before only after a call that succeeded: a restore or take-over that returned
-  `signing`, a revocation that returned `true`. After any other call, save the new ID only if there is
-  none yet. Its signer may never have signed anything, and `dispatchRestore` needs the ID from before.
+- Replace an ID saved before only after a call that shows that this install signed: an approval that
+  succeeded, a resume that returned more than 0, a restore or take-over that returned `signing`. After
+  any other call, save the new ID only if there is none yet. Its signer may never have signed anything,
+  and `dispatchRestore` needs the ID from before: a resume that returns 0 and a revocation that returns
+  `true` can have dropped an approval before it was signed. When one of them finished a restore or
+  take-over, the `dispatchRestore` after the next successful resume, as shown above, replaces the ID.
   After `first-account-present` there is no ID: the one saved before stays.
 - If the store gets lost, an identity whose `identity.json` names the saved ID was managed by this
   install. The ID is 16 bytes in hex, `signer` in the file is base64url without padding: compare the

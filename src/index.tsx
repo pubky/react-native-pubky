@@ -807,8 +807,8 @@ export async function dispatchApproveRequest(
  * It doesn't tell when it finished a restore or take-over, and `dispatchApproveRequest` and
  * `dispatchRevokeApp` can finish one too. So save a flag before each `dispatchRestore` and
  * `dispatchTakeOverSigning`, and clear it once one of them returned `signing` and the user saw
- * `reconnect`. While it is set, call `dispatchRestore` with the current `dispatchInstallId` after each
- * resume that succeeded: `reconnect` names the apps to connect again.
+ * `reconnect`. While it is set, call `dispatchRestore` with the saved ID after each resume that
+ * succeeded: `reconnect` names the apps to connect again.
  */
 export async function dispatchResume(
   secretKey: string,
@@ -830,9 +830,10 @@ export async function dispatchResume(
  * A restore or take-over can give this install a new ID, also when it was interrupted, and any other
  * call may finish it. So read it after every `dispatchApproveRequest`, `dispatchResume`,
  * `dispatchRestore`, `dispatchTakeOverSigning` and `dispatchRevokeApp`. Replace an ID saved before only
- * after a call that succeeded: a restore or take-over that returned `signing`, a revocation that
- * returned `true`. After any other call, save the new ID only if there is none yet: its signer may
- * never have signed anything, and `dispatchRestore` needs the ID from before. Sends nothing.
+ * after a call that shows that this install signed: an approval that succeeded, a resume that returned
+ * more than 0, a restore or take-over that returned `signing`. After any other call, also a revocation
+ * that returned `true`, save the new ID only if there is none yet: its signer may never have signed
+ * anything, and `dispatchRestore` needs the ID from before. Sends nothing.
  */
 export async function dispatchInstallId(
   secretKey: string,
