@@ -957,9 +957,9 @@ export async function dispatchTakeOverSigning(
  * means this device has no signer store yet.
  *
  * Apps that a restore or take-over kept connected are listed too. One without an active Homeserver
- * grant has no known client ID: it is listed as `dispatch-app:<App ID>`, and `dispatchRevokeApp`
- * takes that in place of a client ID, also once the client ID is known. `dispatchNameApp` gives it
- * one.
+ * grant has no known client ID: it is listed as `dispatch-app:<App ID in z-base-32>`, and
+ * `dispatchRevokeApp` takes that in place of a client ID, also once the client ID is known.
+ * `dispatchNameApp` gives it one, and takes the App ID in hex.
  */
 export async function dispatchEnrolledApps(
   publicKey: string,
@@ -972,10 +972,11 @@ export async function dispatchEnrolledApps(
 }
 
 /**
- * Give an app that `dispatchEnrolledApps` lists as `dispatch-app:<App ID>` the client ID that you
- * learned from the app itself. `appId` is its App ID in 32 hex characters. The app is listed and
- * revoked by that client ID from then on, together with the client's other apps. Resolves whether
- * the client ID was saved.
+ * Give an app that `dispatchEnrolledApps` lists by its App ID the client ID that you learned from
+ * the app itself. `appId` is that App ID as 32 hex characters, and not in the z-base-32 of the list
+ * and of `DispatchEnrollmentReview`: decode it, and encode its 16 bytes in hex. The app is listed and
+ * revoked by that client ID from then on, together with the client's other apps. Resolves whether the
+ * client ID was saved.
  *
  * `false` changes nothing: this device doesn't know the app or knows a client ID for it, or the user
  * is revoking the app or that client ID. Once such a revocation went through, the client ID can be
@@ -1005,9 +1006,9 @@ export async function dispatchNameApp(
  * Whether this device has Dispatch work for the app `clientId` of the identity `publicKey`: an
  * enrollment an approval gave it, an approval kept but not signed yet, or a revocation kept for
  * `dispatchResume`. When true, revoking its access should also call `dispatchRevokeApp`, which
- * revokes or cancels that work. While a restore or take-over is unfinished, or an app is listed as
- * `dispatch-app:<App ID>`, it is true for every app, and `dispatchRevokeApp` finds out. Needs no
- * secret key; an empty `storeKey` means this device has no signer store yet.
+ * revokes or cancels that work. While a restore or take-over is unfinished, or an app is listed by
+ * its App ID, it is true for every app, and `dispatchRevokeApp` finds out. Needs no secret key; an
+ * empty `storeKey` means this device has no signer store yet.
  */
 export async function dispatchAppEnrolled(
   clientId: string,
@@ -1025,8 +1026,9 @@ export async function dispatchAppEnrolled(
 /**
  * Revoke at the identity's Dispatch the enrollments an approval on this device gave the app
  * `clientId`, once the user confirmed revoking its access. Resolves whether there was one.
- * `clientId` can be any name `dispatchEnrolledApps` lists, `dispatch-app:<App ID>` included. That one,
- * with the `app_id` of a review, revokes a single app also when others have the same client ID.
+ * `clientId` can be any name `dispatchEnrolledApps` lists, also `dispatch-app:<App ID in z-base-32>`.
+ * That form, with the `appId` of a review, revokes a single app also when others have the same client
+ * ID.
  * The decision is kept from the start: the app's App IDs are never approved again, even when
  * this fails. A failure with `dispatchPending` keeps the revocation, and `dispatchResume`
  * finishes it later without telling which app; go on revoking the app's Homeserver access
