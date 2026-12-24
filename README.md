@@ -617,18 +617,9 @@ async function saveInstallId(succeeded) {
 // The count does not identify any approval or confirm a particular revocation.
 const resumed = await dispatchResume(secretKey, storeDir, storeKey);
 await saveInstallId(resumed.isOk());
-// `restoring` is saved before dispatchRestore and dispatchTakeOverSigning, as shown further below. It is
-// still set when one of them was interrupted. This resume or an earlier call can have finished it: this
-// install signs already then, and this call only names the apps to connect again.
-if (resumed.isOk() && saved.restoring) {
-  const restored = await dispatchRestore(secretKey, storeDir, storeKey, saved.installId);
-  const signs = restored.isOk() && restored.value.state === 'signing';
-  await saveInstallId(signs);
-  if (signs) {
-    showAppsToConnectAgain(restored.value.reconnect);
-    saved = await save({ ...saved, restoring: false });
-  }
-}
+// A restore or take-over was interrupted, or the user hasn't seen yet how it ended. `signHere` is shown
+// further below. After an error `restoring` stays set, and the next start tries again.
+if (saved.restoring) await signHere(restore);
 ```
 
 When the user revokes access, save the identity and the exact Homeserver grant IDs
@@ -733,20 +724,24 @@ if (enrolled.value) {
 - After an interruption or a `dispatchPending` error, make the same call again: it finishes what it
   started. `dispatchResume`, `dispatchApproveRequest` and `dispatchRevokeApp` finish it too, without
   naming the apps to connect again. The install ID doesn't show that either, as it can stay the same.
-  So save a flag before each `dispatchRestore` and `dispatchTakeOverSigning`, and clear it once one of
-  them returned `signing` and the user saw `reconnect`. While it is set, call `dispatchRestore` with
-  the saved ID after a resume that succeeded, as shown above. When the user declines after `confirm`,
-  put the flag back to what it was: that call changed nothing.
+  So save a flag before each `dispatchRestore` and `dispatchTakeOverSigning`, and while it is set, call
+  `dispatchRestore` with the saved ID at each start, after `dispatchResume`.
+- After `signing`, clear that flag only once the user saw `reconnect`. After `other`, `none` or a
+  `confirm` that the user declined, clear it too: nothing is unfinished then, and only the user
+  starts another try. When the call at the start answers `other`, a take-over was interrupted before
+  it changed anything, or another device took over since. Tell the user that this device doesn't
+  manage the identity.
 - `dispatchResume` can answer the pending codes `retry` and `clock` also when no approval is kept, as
   when a server can't be reached. Nothing is lost: call it again later.
-- Don't repeat it by yourself after another error. The refusal `restore` means that this device
-  can't sign for the identity: the signer's records are damaged, a file on the Homeserver can't be
-  read or the Dispatch needs a newer signer. Approvals, resumes and revocations answer it too, for
-  damaged records and before the first enrollment for such a file. A Dispatch that fails for a
-  moment can give the same answer to a restore or take-over, so let the user try again later. With
-  damaged records only an empty folder and a new `storeKey` help. A signer backup or an
-  `identity.json` that can't be read may come from another install: the user goes on there, or
-  removes the file if no other install signs for the identity.
+- Apart from the call at each start, don't repeat a restore or take-over by yourself after an error
+  without a pending code. The refusal `restore` means that this device can't sign for the identity:
+  the signer's records are damaged, a file on the Homeserver can't be read or the Dispatch needs a
+  newer signer. Approvals, resumes and revocations answer it too, for damaged records and before the
+  first enrollment for such a file. A Dispatch that fails for a moment can give the same answer to a
+  restore or take-over, so let the user try again later. With damaged records only an empty folder
+  and a new `storeKey` help. A signer backup or an `identity.json` that can't be read may come from
+  another install: the user goes on there, or removes the file if no other install signs for the
+  identity.
 - `dispatchTakeOverSigning` also answers `restore` when this device's own unfinished first
   enrollment is for another Dispatch than the account. Let the user approve a request: it is
   refused with `other-signer` or `first-enrollment-changed`, and the take-over goes on after that.
@@ -767,24 +762,28 @@ if (enrolled.value) {
   the grants tell which apps are the client's, and `dispatchAppEnrolled` answers `true` for every app.
 
 ```js
-// After the user asked this device to manage the identity. dispatchRestore works the same way.
-const { restoring } = saved;
-saved = await save({ ...saved, restoring: true });
-let taken = await dispatchTakeOverSigning(secretKey, storeDir, storeKey);
-while (taken.isOk() && taken.value.state === 'confirm') {
-  // `lost` can be empty although apps are lost: ask then too, without names.
-  if (!(await userAcceptsLosing(taken.value.lost))) {
-    saved = await save({ ...saved, restoring }); // nothing was changed
-    return;
+const restore = (survey) => dispatchRestore(secretKey, storeDir, storeKey, saved.installId, survey);
+const takeOver = (survey) => dispatchTakeOverSigning(secretKey, storeDir, storeKey, survey);
+
+// signHere(restore) after the user signed in with the identity or restored it,
+// signHere(takeOver) after they asked this device to manage it.
+async function signHere(call) {
+  saved = await save({ ...saved, restoring: true });
+  let answer = await call();
+  while (answer.isOk() && answer.value.state === 'confirm') {
+    // `lost` can be empty although apps are lost: ask then too, without names.
+    if (!(await userAcceptsLosing(answer.value.lost))) break; // nothing was changed
+    // Asks again if the account or the apps changed meanwhile.
+    answer = await call(answer.value.survey);
   }
-  // Asks again if the account or the apps changed meanwhile.
-  taken = await dispatchTakeOverSigning(secretKey, storeDir, storeKey, taken.value.survey);
-}
-const signs = taken.isOk() && taken.value.state === 'signing';
-await saveInstallId(signs);
-if (signs) {
-  showAppsToConnectAgain(taken.value.reconnect);
+  await saveInstallId(answer.isOk() && answer.value.state === 'signing');
+  if (answer.isErr()) return answer; // may be unfinished: `restoring` stays set
+  // Both resolve once the user has seen it. If the app is closed before that, the next start shows it.
+  if (answer.value.state === 'signing') await showAppsToConnectAgain(answer.value.reconnect);
+  // Also after a take-over that was interrupted before it changed anything: offer it again.
+  if (answer.value.state === 'other') await tellThatAnotherDeviceSigns();
   saved = await save({ ...saved, restoring: false });
+  return answer;
 }
 ```
 

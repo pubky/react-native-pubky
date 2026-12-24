@@ -810,9 +810,10 @@ export async function dispatchApproveRequest(
  *
  * It doesn't tell when it finished a restore or take-over, and `dispatchApproveRequest` and
  * `dispatchRevokeApp` can finish one too. So save a flag before each `dispatchRestore` and
- * `dispatchTakeOverSigning`, and clear it once one of them returned `signing` and the user saw
- * `reconnect`. While it is set, call `dispatchRestore` with the current `dispatchInstallId` after each
- * resume that succeeded: `reconnect` names the apps to connect again.
+ * `dispatchTakeOverSigning`. While it is set, call `dispatchRestore` with the saved ID at each start,
+ * after this: `reconnect` names the apps to connect again, and `other` says that this install doesn't
+ * sign, as after a take-over that was interrupted early. Clear the flag once the user saw that, and
+ * also after `none` or a `confirm` that they declined.
  */
 export async function dispatchResume(
   secretKey: string,
