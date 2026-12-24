@@ -814,8 +814,8 @@ export async function dispatchApproveRequest(
  * `dispatchRevokeApp` can finish one too. So save a flag before each `dispatchRestore` and
  * `dispatchTakeOverSigning`. While it is set, call `dispatchRestore` with the saved ID at each start,
  * after this: `reconnect` names the apps to connect again, and `other` says that this install doesn't
- * sign, as after a take-over that was interrupted early. Clear the flag once the user saw that, and
- * also after `none` or a `confirm` that they declined.
+ * sign, as after a take-over that was interrupted early. Clear the flag once the user saw that and,
+ * after `signing`, the new ID is saved, and also after `none` or a `confirm` that they declined.
  */
 export async function dispatchResume(
   secretKey: string,

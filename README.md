@@ -605,12 +605,15 @@ if (isDispatchEnrollmentUrl(authUrl)) {
 }
 
 // Only a call that succeeded replaces the ID saved before. After any other, identity.json may still name
-// the one from before, and dispatchRestore needs that one.
+// the one from before, and dispatchRestore needs that one. Returns whether the ID could be read.
 async function saveInstallId(succeeded) {
   const installId = await dispatchInstallId(secretKey, storeDir, storeKey);
+  if (installId.isErr()) return false; // e.g. 'retry' while another call signs
   // Without an ID this install signed nothing yet: the one saved before stays.
-  if (installId.isErr() || !installId.value) return;
-  if (succeeded || !saved.installId) saved = await save({ ...saved, installId: installId.value });
+  if (installId.value && (succeeded || !saved.installId)) {
+    saved = await save({ ...saved, installId: installId.value });
+  }
+  return true;
 }
 
 // At startup with the key unlocked, resume work the signer has kept.
@@ -730,7 +733,8 @@ if (enrolled.value) {
   naming the apps to connect again. The install ID doesn't show that either, as it can stay the same.
   So save a flag before each `dispatchRestore` and `dispatchTakeOverSigning`, and while it is set, call
   `dispatchRestore` with the saved ID at each start, after `dispatchResume`.
-- After `signing`, clear that flag only once the user saw `reconnect`. After `other`, `none` or a
+- After `signing`, clear that flag only once the new ID is saved and the user saw `reconnect`: an error
+  of `dispatchInstallId` can pass, so leave the rest to the next start. After `other`, `none` or a
   `confirm` that the user declined, clear it too: nothing is unfinished then, and only the user
   starts another try. When the call at the start answers `other`, a take-over was interrupted before
   it changed anything, or another device took over since. Tell the user that this device doesn't
@@ -781,12 +785,15 @@ async function signHere(call) {
     // Asks again if the account or the apps changed meanwhile.
     answer = await call(answer.value.survey);
   }
-  await saveInstallId(answer.isOk() && answer.value.state === 'signing');
+  const signs = answer.isOk() && answer.value.state === 'signing';
+  const idRead = await saveInstallId(signs);
   if (answer.isErr()) return answer; // may be unfinished: `restoring` stays set
   // Both resolve once the user has seen it. If the app is closed before that, the next start shows it.
-  if (answer.value.state === 'signing') await showAppsToConnectAgain(answer.value.reconnect);
+  if (signs) await showAppsToConnectAgain(answer.value.reconnect);
   // Also after a take-over that was interrupted before it changed anything: offer it again.
   if (answer.value.state === 'other') await tellThatAnotherDeviceSigns();
+  // Without the new ID a later restore finds another one: `restoring` stays set for the next start.
+  if (signs && !idRead) return answer;
   saved = await save({ ...saved, restoring: false });
   return answer;
 }
