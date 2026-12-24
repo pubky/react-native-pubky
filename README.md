@@ -616,18 +616,22 @@ async function saveInstallId(succeeded) {
   return true;
 }
 
-// At startup with the key unlocked, resume work the signer has kept.
+// At startup with the key unlocked. A restore or take-over was interrupted, or the user hasn't seen yet
+// how it ended: that comes first. `signHere` is shown further below. After an error `restoring` stays
+// set, and the next start tries again.
+const restored = saved.restoring ? await signHere(restore) : undefined;
+// Resume work the signer has kept.
 // The count does not identify any approval or confirm a particular revocation.
 const resumed = await dispatchResume(secretKey, storeDir, storeKey);
 await saveInstallId(resumed.isOk());
-// A restore or take-over was interrupted, or the user hasn't seen yet how it ended. `signHere` is shown
-// further below. After an error `restoring` stays set, and the next start tries again.
-const last = saved.restoring ? await signHere(restore) : resumed;
+// Say what was refused. `dispatchResume` goes first: it tells the refusal of a kept approval only once,
+// while the next start asks for the restore again.
+const refused = [resumed, restored].find((answer) => answer?.isErr() && dispatchRefusal(answer.error));
+const refusal = refused && dispatchRefusal(refused.error);
 // Refused for good: no later start helps until the user does something, so say what.
-const refusal = last.isErr() ? dispatchRefusal(last.error) : undefined;
 if (refusal === 'update-required') tellToUpdateTheApp(); // keep `storeDir` and `storeKey`
 else if (refusal === 'store') await startWithANewStore(); // an empty folder, a new `storeKey`, then `signHere(restore)`
-else if (refusal) showWhy(last.error); // e.g. 'restore' or 'other-signer', see below
+else if (refusal) showWhy(refused.error); // e.g. 'label-taken', 'restore' or 'other-signer', see below
 ```
 
 When the user revokes access, save the identity and the exact Homeserver grant IDs
@@ -742,7 +746,7 @@ if (enrolled.value) {
   started. `dispatchResume`, `dispatchApproveRequest` and `dispatchRevokeApp` finish it too, without
   naming the apps to connect again. The install ID doesn't show that either, as it can stay the same.
   So save a flag before each `dispatchRestore` and `dispatchTakeOverSigning`, and while it is set, call
-  `dispatchRestore` with the saved ID at each start, after `dispatchResume`.
+  `dispatchRestore` with the saved ID at each start, before `dispatchResume`.
 - After `signing`, clear that flag only once the new ID is saved and the user saw `reconnect`: an error
   of `dispatchInstallId` can pass, so leave the rest to the next start. After `other`, `none` or a
   `confirm` that the user declined, clear it too: nothing is unfinished then, and only the user
