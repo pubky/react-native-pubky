@@ -571,6 +571,7 @@ import {
   dispatchRestore,
   dispatchTakeOverSigning,
   dispatchEnrolledApps,
+  dispatchNameApp,
   dispatchAppEnrolled,
   dispatchRevokeApp,
   dispatchRefusal,
@@ -692,6 +693,11 @@ if (enrolled.value) {
 - After a restore or take-over, an app that stays connected without a Homeserver grant has no known
   client ID. `dispatchEnrolledApps` and `dispatchLabelHolder` name it as `dispatch-app:<App ID>`, and
   `dispatchRevokeApp` takes that in place of a client ID, also once the client ID is known.
+  If you learn the client ID from the app itself, for example because it runs on the same device,
+  save it with `dispatchNameApp(appId, clientId, publicKey, storeDir, storeKey)`. `appId` is the
+  App ID in hex. One revocation then covers every app of that client ID. `false` means that nothing
+  changed: this device doesn't know the app or already has a client ID for it, or the app or that
+  client ID is being revoked.
 - Save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only secure storage, beside
   `storeKey`: at each start and after every `dispatchApproveRequest`, `dispatchResume`,
   `dispatchRestore`, `dispatchTakeOverSigning` and `dispatchRevokeApp`, also after one that failed.

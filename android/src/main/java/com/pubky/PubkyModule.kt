@@ -469,6 +469,12 @@ class PubkyModule(reactContext: ReactApplicationContext) :
         }
 
     @ReactMethod
+    fun dispatchNameApp(appId: String, clientId: String, publicKey: String, storeDir: String, storeKey: String, promise: Promise) =
+        runBinding("dispatchNameApp", promise) {
+            uniffi.pubkycore.dispatchNameApp(appId, clientId, publicKey, storeDir, storeKey)
+        }
+
+    @ReactMethod
     fun dispatchAppEnrolled(clientId: String, publicKey: String, storeDir: String, storeKey: String, promise: Promise) =
         runBinding("dispatchAppEnrolled", promise) {
             uniffi.pubkycore.dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey)

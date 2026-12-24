@@ -53,6 +53,7 @@ jest.mock('react-native', () => {
     dispatchRestore: jest.fn(),
     dispatchTakeOverSigning: jest.fn(),
     dispatchEnrolledApps: jest.fn(),
+    dispatchNameApp: jest.fn(),
     dispatchRevokeApp: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
     startStorageEventStream: jest.fn(async () => undefined),
@@ -104,6 +105,7 @@ import {
   dispatchTakeOverSigning,
   dispatchEnrolledApps,
   dispatchLabelHolder,
+  dispatchNameApp,
   dispatchPending,
   dispatchRefusal,
   dispatchRevokeApp,
@@ -144,6 +146,7 @@ const native = NativeModules.Pubky as {
   dispatchRestore: jest.Mock;
   dispatchTakeOverSigning: jest.Mock;
   dispatchEnrolledApps: jest.Mock;
+  dispatchNameApp: jest.Mock;
   dispatchRevokeApp: jest.Mock;
   removeEventListener: jest.Mock;
   startStorageEventStream: jest.Mock;
@@ -763,6 +766,28 @@ it('lists the enrolled apps and names the one that holds a shop label', async ()
   expect(
     dispatchLabelHolder({ message: 'dispatch-refused/request: x' })
   ).toBeUndefined();
+});
+
+it('gives an app known by its App ID a client ID', async () => {
+  const appId = '07'.repeat(16);
+  native.dispatchNameApp
+    .mockResolvedValueOnce(true)
+    .mockResolvedValueOnce(false)
+    .mockRejectedValueOnce(new Error('not an App ID in hex'));
+
+  const name = () => dispatchNameApp(appId, 'bitkit.to', 'pk', '/store', 'key');
+  const [saved, unchanged, failed] = [await name(), await name(), await name()];
+
+  expect(native.dispatchNameApp).toHaveBeenCalledWith(
+    appId,
+    'bitkit.to',
+    'pk',
+    '/store',
+    'key'
+  );
+  expect(saved.isOk() && saved.value).toBe(true);
+  expect(unchanged.isOk() && unchanged.value).toBe(false);
+  expect(failed.isErr() && failed.error.message).toContain('not an App ID');
 });
 
 it('bridges Dispatch app revocation and reads refusal codes', async () => {
