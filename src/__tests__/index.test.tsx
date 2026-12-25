@@ -710,13 +710,15 @@ it('restores the signer this install was and names the apps to connect again', a
     .mockResolvedValueOnce('{"state":"signing","reconnect":["to.bitkit"]}')
     .mockRejectedValueOnce(new Error('dispatch-refused/restore: records'))
     .mockRejectedValueOnce(new Error('dispatch-refused/store: wrong key'))
-    .mockRejectedValueOnce(new Error('dispatch-refused/update-required: x'));
+    .mockRejectedValueOnce(new Error('dispatch-refused/update-required: x'))
+    .mockRejectedValueOnce(new Error('dispatch-refused/account-lost: x'));
 
   const other = await dispatchRestore('secret', '/store', 'key', undefined);
   const restored = await dispatchRestore('secret', '/store', 'key', 'id');
   const failed = await dispatchRestore('secret', '/store', 'key', 'id');
   const closed = await dispatchRestore('secret', '/store', 'key', 'id');
   const newer = await dispatchRestore('secret', '/store', 'key', 'id');
+  const lost = await dispatchRestore('secret', '/store', 'key', 'id');
 
   expect(native.dispatchRestore.mock.calls.slice(0, 2)).toEqual([
     ['secret', '/store', 'key', null, null],
@@ -733,6 +735,7 @@ it('restores the signer this install was and names the apps to connect again', a
   expect(failed.isErr() && dispatchRefusal(failed.error)).toBe('restore');
   expect(closed.isErr() && dispatchRefusal(closed.error)).toBe('store');
   expect(newer.isErr() && dispatchRefusal(newer.error)).toBe('update-required');
+  expect(lost.isErr() && dispatchRefusal(lost.error)).toBe('account-lost');
 });
 
 it('takes signing over and names the apps to connect again', async () => {

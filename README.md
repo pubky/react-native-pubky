@@ -639,7 +639,8 @@ else if (refusal === 'store') {
   // Saved before the store goes: if the app is closed meanwhile, the next start goes on with the restore.
   saved = await save({ ...saved, restoring: true });
   await startWithANewStore(); // an empty folder, a new `storeKey`, then `signHere(restore)`
-} else if (refusal) showWhy(refused); // e.g. 'restore' or 'other-signer', see below
+} else if (refusal === 'account-lost') offerToManageHere(); // `signHere(takeOver)` once the user asks for it
+else if (refusal) showWhy(refused); // e.g. 'restore' or 'other-signer', see below
 ```
 
 When the user revokes access, save the identity and the exact Homeserver grant IDs
@@ -763,6 +764,17 @@ if (enrolled.value) {
   instead of the app or device that does now, and is otherwise like `dispatchRestore`. Call it only
   when the user asks for it: the other one stops, and two installs that take over by themselves
   would do so in turns forever.
+- The refusal `account-lost` means that the identity's Dispatch lost its account for good, or went back
+  to an earlier version of it. `dispatchResume` has it in `due`. `dispatchRestore` answers it when this
+  install was the signer, and `other` when another one was. Offer the user the take-over then:
+  `dispatchTakeOverSigning` starts the account again at the same Dispatch, also on the device that
+  signed before. The connected apps stay connected. Only one whose certificate can't be found doesn't,
+  and `reconnect` names it. There is no `confirm` for that, because without the start every app stays cut
+  off. The call asks the Dispatch itself, so it is the same one whatever happened. An account that is
+  served is taken over, and nothing starts again in an outage, nor while the operator of the Dispatch may
+  still bring the account back: those answer the pending code `retry`. A start that was interrupted is
+  finished by the same call or by `dispatchResume`, never made a second time. Another device that signed
+  before learns it with `other-signer`.
 - After an interruption or a `dispatchPending` error, make the same call again: it finishes what it
   started. `dispatchResume`, `dispatchApproveRequest` and `dispatchRevokeApp` finish it too, without
   naming the apps to connect again. The install ID doesn't show that either, as it can stay the same.
@@ -801,7 +813,7 @@ if (enrolled.value) {
 - Revoke an app's Homeserver grants only after `dispatchRevokeApp` returned a result or a
   `dispatchPending` error. After any other error the app can still be enrolled: let the user try again.
   After `other-signer` that can't help on this device: the user revokes the app on the device or in
-  the app that manages the identity.
+  the app that manages the identity. While the account is lost, the answer is the pending code `retry`.
   While a restore or take-over is unfinished, or an app is listed by its App ID, only
   the grants tell which apps are the client's, and `dispatchAppEnrolled` answers `true` for every app.
 

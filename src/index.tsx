@@ -656,6 +656,14 @@ export type DispatchRefusal =
    */
   | 'label-taken'
   /**
+   * The identity's Dispatch lost its account for good, or went back to an earlier version of it. Every
+   * app stays cut off until the user has this device or another one start the account again with
+   * `dispatchTakeOverSigning`: offer that, and never start it by yourself. In an outage, and while the
+   * operator of the Dispatch may still bring the account back, the calls answer the pending code
+   * `retry` instead.
+   */
+  | 'account-lost'
+  /**
    * This device can't sign for the identity: the signer's records are damaged, the signer's backup or
    * `identity.json` can't be read, or the Dispatch needs a newer signer. Approvals, resumes and
    * revocations answer it too, not only `dispatchRestore` and `dispatchTakeOverSigning`. Don't repeat
@@ -786,6 +794,7 @@ export function dispatchRefusal(
     'first-account-present',
     'other-signer',
     'label-taken',
+    'account-lost',
     'restore',
     'store',
     'update-required',
@@ -936,8 +945,8 @@ export type DispatchTakenOver =
        */
       state: 'signing' | 'none';
       /**
-       * The client IDs of the apps that lost their Dispatch enrollment because the signer's backup
-       * couldn't be used, until the user connects them again.
+       * The client IDs of the apps that lost their Dispatch enrollment, because the signer's backup
+       * couldn't be used or a lost account started again, until the user connects them again.
        */
       reconnect: string[];
     }
@@ -974,6 +983,9 @@ export type DispatchRestored =
  * empty here: after a reinstall, generate a new one first. `confirmed` is the `survey` of a
  * `confirm` answer the user agreed to.
  *
+ * An account that this install signed for and its Dispatch lost is refused with `account-lost`: only
+ * `dispatchTakeOverSigning` starts it again.
+ *
  * After each call, read `dispatchInstallId`. The ID saved before is replaced only after `signing`.
  * After an interruption or a `dispatchPending` error, call it again: it finishes what it started.
  */
@@ -1001,6 +1013,13 @@ export async function dispatchRestore(
  * Have this install sign for the identity of `secretKey` in place of the app or device that signs
  * for it now, which stops. Call it only when the user asks for it, never by itself. It goes on and
  * answers like `dispatchRestore`, except that `state` is never `other`.
+ *
+ * Where the Dispatch lost the account for good, this starts the account again there, also when this
+ * install signed for it before. It asks the Dispatch itself, so it is the same call whatever happened,
+ * and in an outage, or while the operator of the Dispatch may still bring the account back, it fails
+ * with the pending code `retry`. A start never answers `confirm`: every app is cut off until then, and
+ * `reconnect` names those that stay so. After an interruption this call or `dispatchResume` finishes
+ * it, and it isn't made twice.
  */
 export async function dispatchTakeOverSigning(
   secretKey: string,
