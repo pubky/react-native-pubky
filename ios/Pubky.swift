@@ -262,7 +262,7 @@ class Pubky: RCTEventEmitter {
         Task {
             do {
                 if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
-                resolve(NSNumber(value: try react_native_pubky.dispatchResume(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey)))
+                resolve(try react_native_pubky.dispatchResume(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey))
             } catch { PubkyBridge.reject(error, operation: "dispatchResume", reject: reject) }
         }
     }
@@ -277,13 +277,13 @@ class Pubky: RCTEventEmitter {
         }
     }
 
-    @objc(dispatchRestore:storeDir:storeKey:remembered:confirmed:withResolver:withRejecter:)
-    func dispatchRestore(_ secretKey: String, storeDir: String, storeKey: String, remembered: String?, confirmed: String?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+    @objc(dispatchRestore:storeDir:storeKey:remembered:confirmed:startAgain:withResolver:withRejecter:)
+    func dispatchRestore(_ secretKey: String, storeDir: String, storeKey: String, remembered: String?, confirmed: String?, startAgain: Bool, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {
             do {
                 // An empty key is refused natively: the folder is left alone.
                 if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
-                resolve(try react_native_pubky.dispatchRestore(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey, remembered: remembered, confirmed: confirmed))
+                resolve(try react_native_pubky.dispatchRestore(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey, remembered: remembered, confirmed: confirmed, startAgain: startAgain))
             } catch { PubkyBridge.reject(error, operation: "dispatchRestore", reject: reject) }
         }
     }

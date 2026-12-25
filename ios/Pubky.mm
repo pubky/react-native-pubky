@@ -126,6 +126,7 @@ RCT_EXTERN_METHOD(dispatchRestore:(NSString *)secretKey
                   storeKey:(NSString *)storeKey
                   remembered:(NSString *)remembered
                   confirmed:(NSString *)confirmed
+                  startAgain:(BOOL)startAgain
                   withResolver:(RCTPromiseResolveBlock)resolve
                   withRejecter:(RCTPromiseRejectBlock)reject)
 
