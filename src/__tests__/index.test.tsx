@@ -721,8 +721,8 @@ it('restores the signer this install was and names the apps to connect again', a
   const lost = await dispatchRestore('secret', '/store', 'key', 'id');
 
   expect(native.dispatchRestore.mock.calls.slice(0, 2)).toEqual([
-    ['secret', '/store', 'key', null, null],
-    ['secret', '/store', 'key', 'id', null],
+    ['secret', '/store', 'key', null, null, false],
+    ['secret', '/store', 'key', 'id', null, false],
   ]);
   expect(other.isOk() && other.value).toEqual({
     state: 'other',
@@ -778,7 +778,7 @@ it('says which apps would be lost and passes the answer of the user on', async (
 
   native.dispatchRestore.mockResolvedValueOnce('{}');
   native.dispatchTakeOverSigning.mockResolvedValueOnce('{}');
-  await dispatchRestore('secret', '/store', 'key', 'id', 'c0de');
+  await dispatchRestore('secret', '/store', 'key', 'id', 'c0de', true);
   await dispatchTakeOverSigning('secret', '/store', 'key', 'c0de');
 
   expect(native.dispatchRestore).toHaveBeenLastCalledWith(
@@ -786,7 +786,8 @@ it('says which apps would be lost and passes the answer of the user on', async (
     '/store',
     'key',
     'id',
-    'c0de'
+    'c0de',
+    true
   );
   expect(native.dispatchTakeOverSigning).toHaveBeenLastCalledWith(
     'secret',

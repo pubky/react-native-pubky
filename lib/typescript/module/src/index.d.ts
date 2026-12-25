@@ -259,18 +259,19 @@ export type DispatchRefusal = 'no-dispatch' | 'other-pubky' | 'outside-paths' | 
  | 'label-taken'
 /**
  * The identity's Dispatch lost its account for good, or went back to an earlier version of it. Every
- * app stays cut off until the user has this device or another one start the account again with
- * `dispatchTakeOverSigning`: offer that, and never start it by yourself. In an outage, and while the
- * operator of the Dispatch may still bring the account back, the calls answer the pending code
- * `retry` instead.
+ * app stays cut off until the user has this device or another one start the account again, with
+ * `dispatchTakeOverSigning` or `dispatchRestore` and `startAgain`: offer that, and never start it by
+ * yourself. In an outage, and while the operator of the Dispatch may still bring the account back,
+ * the calls answer the pending code `retry` instead.
  */
  | 'account-lost'
 /**
- * This device can't sign for the identity: the signer's records are damaged, the signer's backup or
- * `identity.json` can't be read, or the Dispatch needs a newer signer. Approvals, resumes and
- * revocations answer it too, not only `dispatchRestore` and `dispatchTakeOverSigning`. Don't repeat
- * the call by yourself. The user can try a restore or take-over again later, as a Dispatch that
- * fails for a moment can give the same answer.
+ * This device can't sign for the identity: the signer's records are damaged or hold an alarm, the
+ * signer's backup or `identity.json` can't be read, or the Dispatch needs a newer signer. Approvals,
+ * resumes and revocations answer it too, not only `dispatchRestore` and `dispatchTakeOverSigning`.
+ * Don't repeat the call by yourself. Offer the user the take-over or `dispatchRestore` with
+ * `startAgain`, which clear an alarm about a copy of `identity.json` that contradicted the records.
+ * They can also try again later, as a Dispatch that fails for a moment can give the same answer.
  */
  | 'restore'
 /**
@@ -326,7 +327,8 @@ export interface DispatchResumed {
     approvals: DispatchResumedApproval[];
     /**
      * Why the other work isn't done: a revocation, a restore or the signer's own. `dispatchRefusal` and
-     * `dispatchPending` read it. `null` once it is done.
+     * `dispatchPending` read it. `null` once it is done. The pending code `retry` also when more of the
+     * signer's own work is due than one call does.
      */
     due: string | null;
 }
@@ -368,6 +370,9 @@ export declare function dispatchReviewRequest(authUrl: string, publicKey: string
  * approval refuses a review of another request or identity, a renewal of a certificate other
  * than the one it showed, or a Dispatch other than the one it showed. `storeKey` must not be
  * empty here: generate it before the first approval.
+ *
+ * `account-lost` says that the Dispatch lost the account: offer `dispatchTakeOverSigning` then. The app
+ * asks again after that.
  */
 export declare function dispatchApproveRequest(authUrl: string, secretKey: string, storeDir: string, storeKey: string, review: DispatchEnrollmentReview): Promise<Result<void>>;
 /**
@@ -377,7 +382,12 @@ export declare function dispatchApproveRequest(authUrl: string, secretKey: strin
  *
  * A result alone doesn't say that all went well: read `due` and each approval. For an identity with a
  * `dispatchInstallId`, `due` is `null` only while this install signs for it. An error means that the
- * signer couldn't be opened and nothing changed.
+ * signer couldn't be opened and nothing changed, with one exception.
+ *
+ * "the native library doesn't answer in the form this version reads" comes after the native work: that
+ * library answers with a count. Approvals may have been delivered or dropped then, and nothing says
+ * which. The libraries bundled at present are such ones: until the matching ones are here, every call
+ * does its work and then ends with an error.
  *
  * What may clear up has the `dispatchPending` code `retry` or `clock`, also when no approval is kept:
  * call it again later.
@@ -452,13 +462,17 @@ export type DispatchRestored = DispatchTakenOver
  * empty here: after a reinstall, generate a new one first. `confirmed` is the `survey` of a
  * `confirm` answer the user agreed to.
  *
- * An account that this install signed for and its Dispatch lost is refused with `account-lost`: only
- * `dispatchTakeOverSigning` starts it again.
+ * An account that this install signed for and its Dispatch lost is refused with `account-lost`. Pass
+ * `startAgain` when the user asks to have this device set up again: then the account starts again, as
+ * with `dispatchTakeOverSigning`, and an alarm of the signer is cleared (the refusal `restore`). Unlike
+ * that call it never takes the place of another app or device: one that started the account first goes
+ * on signing, and the answer is `other`. When that happens during this call, it can fail first, also
+ * with the refusal `restore`, and the next one says it.
  *
  * After each call, read `dispatchInstallId`. The ID saved before is replaced only after `signing`.
  * After an interruption or a `dispatchPending` error, call it again: it finishes what it started.
  */
-export declare function dispatchRestore(secretKey: string, storeDir: string, storeKey: string, remembered: string | undefined, confirmed?: string): Promise<Result<DispatchRestored>>;
+export declare function dispatchRestore(secretKey: string, storeDir: string, storeKey: string, remembered: string | undefined, confirmed?: string, startAgain?: boolean): Promise<Result<DispatchRestored>>;
 /**
  * Have this install sign for the identity of `secretKey` in place of the app or device that signs
  * for it now, which stops. Call it only when the user asks for it, never by itself. It goes on and
@@ -467,9 +481,11 @@ export declare function dispatchRestore(secretKey: string, storeDir: string, sto
  * Where the Dispatch lost the account for good, this starts the account again there, also when this
  * install signed for it before. It asks the Dispatch itself, so it is the same call whatever happened,
  * and in an outage, or while the operator of the Dispatch may still bring the account back, it fails
- * with the pending code `retry`. A start never answers `confirm`: every app is cut off until then, and
+ * with the pending code `retry`. There is no `confirm` for it: every app is cut off until then, and
  * `reconnect` names those that stay so. After an interruption this call or `dispatchResume` finishes
- * it, and it isn't made twice.
+ * it, and it isn't made twice. Only one that can't end any more is replaced by another, as when the
+ * Dispatch lost the account once more, or another device started it first. Its apps are connected
+ * again then, so the answer is `confirm` before one is cut off.
  */
 export declare function dispatchTakeOverSigning(secretKey: string, storeDir: string, storeKey: string, confirmed?: string): Promise<Result<DispatchTakenOver>>;
 /**
