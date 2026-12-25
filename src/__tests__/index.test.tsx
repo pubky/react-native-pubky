@@ -236,7 +236,7 @@ it('reads account usage and keeps effective limits separate from overrides', asy
   expect(result.isOk() && result.value).toStrictEqual(account);
 });
 
-it('bridges Dispatch enrollment review and resume', async () => {
+it('bridges Dispatch enrollment review and approval', async () => {
   const url =
     'pubkyauth://signin_grant?caps=/pub/x/:rw&x-pubky-dispatch-claim=pubky-dispatch.v1.approval&x-pubky-dispatch-request=e30';
   const review = {
@@ -256,7 +256,6 @@ it('bridges Dispatch enrollment review and resume', async () => {
     approvalSent: false,
   };
   native.dispatchReviewRequest.mockResolvedValueOnce(JSON.stringify(review));
-  native.dispatchResume.mockResolvedValueOnce(2);
 
   expect(isDispatchEnrollmentUrl(url)).toBe(true);
   expect(
@@ -316,9 +315,64 @@ it('bridges Dispatch enrollment review and resume', async () => {
   expect(unconfirmed.isErr() && dispatchPending(unconfirmed.error)).toBe(
     'unconfirmed'
   );
-  const resumed = await dispatchResume('secret', '/store', 'key');
+});
+
+it('names each approval that a resume found and what is still due', async () => {
+  const taken = 'dispatch-refused/label-taken: shop.example';
+  const clock = 'dispatch-pending/clock: signer: the clock is off';
+  const other = 'dispatch-refused/other-signer: signer: not named';
+  const approval = (clientId: string, outcome: string, error?: string) => ({
+    appId: 'y1a',
+    clientId,
+    outcome,
+    error: error ?? null,
+  });
+  const resumed = {
+    approvals: [
+      approval('done.example', 'completed'),
+      approval('other.example', 'dropped', taken),
+      approval('late.example', 'dropped'),
+      approval('waits.example', 'pending', clock),
+      approval('sent.example', 'unconfirmed'),
+    ],
+    due: other,
+  };
+  const done = { approvals: [], due: null };
+  native.dispatchResume
+    .mockResolvedValueOnce(JSON.stringify(resumed))
+    .mockResolvedValueOnce(JSON.stringify(done));
+
+  const answer = await dispatchResume('secret', '/store', 'key');
+  const through = await dispatchResume('secret', '/store', 'key');
+
   expect(native.dispatchResume).toHaveBeenCalledWith('secret', '/store', 'key');
-  expect(resumed.isOk() && resumed.value).toBe(2);
+  expect(answer.isOk() && answer.value).toStrictEqual(resumed);
+  expect(through.isOk() && through.value).toStrictEqual(done);
+
+  // The strings carry the codes that a failed call has in its message.
+  expect(dispatchRefusal(taken)).toBe('label-taken');
+  expect(dispatchLabelHolder(taken)).toBe('shop.example');
+  expect(dispatchPending(taken)).toBeUndefined();
+  expect(dispatchPending(clock)).toBe('clock');
+  expect(dispatchRefusal(clock)).toBeUndefined();
+  expect(dispatchRefusal(other)).toBe('other-signer');
+  expect(dispatchLabelHolder(other)).toBeUndefined();
+  expect(dispatchRefusal('signer: network down')).toBeUndefined();
+});
+
+it('fails for the answer of a library that only counts approvals', async () => {
+  const answers = [0, 2, '0', '2', null, '{}', '{"approvals":[]}'];
+  for (const answer of [...answers, '{"approvals":1,"due":null}']) {
+    native.dispatchResume.mockResolvedValueOnce(answer);
+    const resumed = await dispatchResume('secret', '/store', 'key');
+
+    const error = resumed.isErr() ? resumed.error : undefined;
+    expect(error).toMatchObject({ operation: 'dispatchResume' });
+    expect(error?.message).toContain('native library');
+    // Nothing that passes, nor that the user can do something about.
+    expect(error && dispatchPending(error)).toBeUndefined();
+    expect(error && dispatchRefusal(error)).toBeUndefined();
+  }
 });
 
 it('preserves the cause of a transport failure', async () => {

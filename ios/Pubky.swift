@@ -262,7 +262,7 @@ class Pubky: RCTEventEmitter {
         Task {
             do {
                 if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
-                resolve(NSNumber(value: try react_native_pubky.dispatchResume(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey)))
+                resolve(try react_native_pubky.dispatchResume(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey))
             } catch { PubkyBridge.reject(error, operation: "dispatchResume", reject: reject) }
         }
     }

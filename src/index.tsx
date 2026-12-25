@@ -689,35 +689,90 @@ export type DispatchRefusal =
 export type DispatchPending = 'retry' | 'clock' | 'unconfirmed';
 
 /**
+ * How far `dispatchResume` got with a kept approval:
+ * - `completed`: the app's grant went out.
+ * - `pending`: it stays kept, and a later call goes on with it.
+ * - `unconfirmed`: the app may have its grant, as `DispatchPending` says. Every call within its hour
+ *   answers so.
+ * - `dropped`: it ended without a grant, and only this call says so. The user signs in from the app
+ *   again.
+ */
+export type DispatchApprovalOutcome =
+  | 'completed'
+  | 'pending'
+  | 'unconfirmed'
+  | 'dropped';
+
+/** An approval that `dispatchResume` found unfinished. */
+export interface DispatchResumedApproval {
+  /** The App ID, z-base-32. */
+  appId: string;
+  /** The client ID it was approved for. */
+  clientId: string;
+  outcome: DispatchApprovalOutcome;
+  /**
+   * Why it was dropped or still waits, where that is known. `dispatchRefusal`, `dispatchPending` and
+   * `dispatchLabelHolder` read it. `null` for one that was dropped because its hour was over, or
+   * together with the others because the signer stopped, which `due` says.
+   */
+  error: string | null;
+}
+
+/** What `dispatchResume` did. */
+export interface DispatchResumed {
+  /** The approvals it found unfinished, only the newest one of each app. */
+  approvals: DispatchResumedApproval[];
+  /**
+   * Why the other work isn't done: a revocation, a restore or the signer's own. `dispatchRefusal` and
+   * `dispatchPending` read it. `null` once it is done.
+   */
+  due: string | null;
+}
+
+/** The error of a call, or a text that `dispatchResume` answers in place of one. */
+type DispatchError = { message: string } | string;
+
+const dispatchMessage = (error: DispatchError): string =>
+  typeof error === 'string' ? error : error.message;
+
+/**
  * The Dispatch code an error starts with, and whether it is a refusal or a kept approval. Both
  * bridges pass the native message as is, code first; a code quoted later (a path, a server's
  * reply) doesn't count.
  */
 function dispatchCode(
-  message: string
+  error: DispatchError
 ): ['refused' | 'pending', string] | undefined {
-  const match = /^dispatch-(refused|pending)\/([a-z-]+):/.exec(message);
+  const match = /^dispatch-(refused|pending)\/([a-z-]+):/.exec(
+    dispatchMessage(error)
+  );
   return match
     ? [match[1] as 'refused' | 'pending', match[2] ?? '']
     : undefined;
 }
 
-/** The pending reason an error from a Dispatch call carries, if it is one. */
-export function dispatchPending(error: {
-  message: string;
-}): DispatchPending | undefined {
-  const [kind, code] = dispatchCode(error.message) ?? [];
+/**
+ * The pending reason that an error from a Dispatch call carries, or a text of `DispatchResumed`, if
+ * it is one.
+ */
+export function dispatchPending(
+  error: DispatchError
+): DispatchPending | undefined {
+  const [kind, code] = dispatchCode(error) ?? [];
   if (kind !== 'pending') return undefined;
   return code === 'retry' || code === 'clock' || code === 'unconfirmed'
     ? code
     : undefined;
 }
 
-/** The refusal an error from a Dispatch call carries, if it is one. */
-export function dispatchRefusal(error: {
-  message: string;
-}): DispatchRefusal | undefined {
-  const [kind, code] = dispatchCode(error.message) ?? [];
+/**
+ * The refusal that an error from a Dispatch call carries, or a text of `DispatchResumed`, if it is
+ * one.
+ */
+export function dispatchRefusal(
+  error: DispatchError
+): DispatchRefusal | undefined {
+  const [kind, code] = dispatchCode(error) ?? [];
   if (kind !== 'refused') return undefined;
   const known: DispatchRefusal[] = [
     'no-dispatch',
@@ -742,13 +797,12 @@ export function dispatchRefusal(error: {
  * The connected app a `label-taken` refusal names, as `dispatchEnrolledApps` lists it, or
  * `undefined` when this device doesn't know it.
  */
-export function dispatchLabelHolder(error: {
-  message: string;
-}): string | undefined {
+export function dispatchLabelHolder(error: DispatchError): string | undefined {
   // An app chooses its client ID, line breaks included.
   return (
-    /^dispatch-refused\/label-taken: ([^]+)$/.exec(error.message)?.[1] ??
-    undefined
+    /^dispatch-refused\/label-taken: ([^]+)$/.exec(
+      dispatchMessage(error)
+    )?.[1] ?? undefined
   );
 }
 
@@ -804,11 +858,15 @@ export async function dispatchApproveRequest(
 
 /**
  * Finish approvals, revocations, restores and take-overs that were interrupted, and run the
- * Dispatch signer's periodic work. Returns how many approvals this call sent, not those an earlier
- * one did. Call it at start and from time to time.
+ * Dispatch signer's periodic work. Returns what became of each approval, and whether the other work is
+ * done. Call it at start and from time to time.
  *
- * What may clear up answers the `dispatchPending` code `retry` or `clock`, also when no approval is
- * kept: call it again later.
+ * A result alone doesn't say that all went well: read `due` and each approval. For an identity with a
+ * `dispatchInstallId`, `due` is `null` only while this install signs for it. An error means that the
+ * signer couldn't be opened and nothing changed.
+ *
+ * What may clear up has the `dispatchPending` code `retry` or `clock`, also when no approval is kept:
+ * call it again later.
  *
  * It doesn't tell when it finished a restore or take-over, and `dispatchApproveRequest` and
  * `dispatchRevokeApp` can finish one too. So save a flag before each `dispatchRestore` and
@@ -821,10 +879,23 @@ export async function dispatchResume(
   secretKey: string,
   storeDir: string,
   storeKey: string
-): Promise<Result<number>> {
-  return typedResult('dispatchResume', async () =>
-    Number(await Pubky.dispatchResume(secretKey, storeDir, storeKey))
-  );
+): Promise<Result<DispatchResumed>> {
+  return typedResult('dispatchResume', async () => {
+    const resumed = parseNativeJson<Partial<DispatchResumed> | null>(
+      await Pubky.dispatchResume(secretKey, storeDir, storeKey)
+    );
+    const { approvals, due } = resumed ?? {};
+    // Earlier libraries answer how many approvals they sent, which says nothing about the rest.
+    if (
+      !Array.isArray(approvals) ||
+      (due !== null && typeof due !== 'string')
+    ) {
+      throw new Error(
+        "the native library doesn't answer in the form this version reads"
+      );
+    }
+    return { approvals, due };
+  });
 }
 
 /**
@@ -839,8 +910,9 @@ export async function dispatchResume(
  * call may finish it. So read it after every `dispatchApproveRequest`, `dispatchResume`,
  * `dispatchRestore`, `dispatchTakeOverSigning` and `dispatchRevokeApp`. Replace an ID saved before only
  * after a call that succeeded: a restore or take-over that returned `signing`, a revocation that
- * returned `true`. After any other call, save the new ID only if there is none yet: `identity.json`
- * may still name the one from before, and `dispatchRestore` needs that one. Sends nothing.
+ * returned `true`, a resume without `due`. After any other call, save the new ID only if there is none
+ * yet: `identity.json` may still name the one from before, and `dispatchRestore` needs that one. Sends
+ * nothing.
  */
 export async function dispatchInstallId(
   secretKey: string,

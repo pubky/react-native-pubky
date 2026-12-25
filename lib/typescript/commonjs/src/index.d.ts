@@ -288,21 +288,59 @@ export type DispatchRefusal = 'no-dispatch' | 'other-pubky' | 'outside-paths' | 
  * confirmed it on the device clock. A revocation has no deadline.
  */
 export type DispatchPending = 'retry' | 'clock' | 'unconfirmed';
-/** The pending reason an error from a Dispatch call carries, if it is one. */
-export declare function dispatchPending(error: {
+/**
+ * How far `dispatchResume` got with a kept approval:
+ * - `completed`: the app's grant went out.
+ * - `pending`: it stays kept, and a later call goes on with it.
+ * - `unconfirmed`: the app may have its grant, as `DispatchPending` says. Every call within its hour
+ *   answers so.
+ * - `dropped`: it ended without a grant, and only this call says so. The user signs in from the app
+ *   again.
+ */
+export type DispatchApprovalOutcome = 'completed' | 'pending' | 'unconfirmed' | 'dropped';
+/** An approval that `dispatchResume` found unfinished. */
+export interface DispatchResumedApproval {
+    /** The App ID, z-base-32. */
+    appId: string;
+    /** The client ID it was approved for. */
+    clientId: string;
+    outcome: DispatchApprovalOutcome;
+    /**
+     * Why it was dropped or still waits, where that is known. `dispatchRefusal`, `dispatchPending` and
+     * `dispatchLabelHolder` read it. `null` for one that was dropped because its hour was over, or
+     * together with the others because the signer stopped, which `due` says.
+     */
+    error: string | null;
+}
+/** What `dispatchResume` did. */
+export interface DispatchResumed {
+    /** The approvals it found unfinished, only the newest one of each app. */
+    approvals: DispatchResumedApproval[];
+    /**
+     * Why the other work isn't done: a revocation, a restore or the signer's own. `dispatchRefusal` and
+     * `dispatchPending` read it. `null` once it is done.
+     */
+    due: string | null;
+}
+/** The error of a call, or a text that `dispatchResume` answers in place of one. */
+type DispatchError = {
     message: string;
-}): DispatchPending | undefined;
-/** The refusal an error from a Dispatch call carries, if it is one. */
-export declare function dispatchRefusal(error: {
-    message: string;
-}): DispatchRefusal | undefined;
+} | string;
+/**
+ * The pending reason that an error from a Dispatch call carries, or a text of `DispatchResumed`, if
+ * it is one.
+ */
+export declare function dispatchPending(error: DispatchError): DispatchPending | undefined;
+/**
+ * The refusal that an error from a Dispatch call carries, or a text of `DispatchResumed`, if it is
+ * one.
+ */
+export declare function dispatchRefusal(error: DispatchError): DispatchRefusal | undefined;
 /**
  * The connected app a `label-taken` refusal names, as `dispatchEnrolledApps` lists it, or
  * `undefined` when this device doesn't know it.
  */
-export declare function dispatchLabelHolder(error: {
-    message: string;
-}): string | undefined;
+export declare function dispatchLabelHolder(error: DispatchError): string | undefined;
 /**
  * Check a Dispatch enrollment request carried by a Pubky Auth URL for the identity `publicKey`
  * and say what approving it grants. Signs and sends nothing, and needs no secret key.
@@ -326,11 +364,15 @@ export declare function dispatchReviewRequest(authUrl: string, publicKey: string
 export declare function dispatchApproveRequest(authUrl: string, secretKey: string, storeDir: string, storeKey: string, review: DispatchEnrollmentReview): Promise<Result<void>>;
 /**
  * Finish approvals, revocations, restores and take-overs that were interrupted, and run the
- * Dispatch signer's periodic work. Returns how many approvals this call sent, not those an earlier
- * one did. Call it at start and from time to time.
+ * Dispatch signer's periodic work. Returns what became of each approval, and whether the other work is
+ * done. Call it at start and from time to time.
  *
- * What may clear up answers the `dispatchPending` code `retry` or `clock`, also when no approval is
- * kept: call it again later.
+ * A result alone doesn't say that all went well: read `due` and each approval. For an identity with a
+ * `dispatchInstallId`, `due` is `null` only while this install signs for it. An error means that the
+ * signer couldn't be opened and nothing changed.
+ *
+ * What may clear up has the `dispatchPending` code `retry` or `clock`, also when no approval is kept:
+ * call it again later.
  *
  * It doesn't tell when it finished a restore or take-over, and `dispatchApproveRequest` and
  * `dispatchRevokeApp` can finish one too. So save a flag before each `dispatchRestore` and
@@ -339,7 +381,7 @@ export declare function dispatchApproveRequest(authUrl: string, secretKey: strin
  * sign, as after a take-over that was interrupted early. Clear the flag once the user saw that and,
  * after `signing`, the new ID is saved, and also after `none` or a `confirm` that they declined.
  */
-export declare function dispatchResume(secretKey: string, storeDir: string, storeKey: string): Promise<Result<number>>;
+export declare function dispatchResume(secretKey: string, storeDir: string, storeKey: string): Promise<Result<DispatchResumed>>;
 /**
  * The ID of this install's signer for the identity of `secretKey` (hex), or `undefined` as long as
  * this install signed nothing for it, for example after an approval refused with
@@ -352,8 +394,9 @@ export declare function dispatchResume(secretKey: string, storeDir: string, stor
  * call may finish it. So read it after every `dispatchApproveRequest`, `dispatchResume`,
  * `dispatchRestore`, `dispatchTakeOverSigning` and `dispatchRevokeApp`. Replace an ID saved before only
  * after a call that succeeded: a restore or take-over that returned `signing`, a revocation that
- * returned `true`. After any other call, save the new ID only if there is none yet: `identity.json`
- * may still name the one from before, and `dispatchRestore` needs that one. Sends nothing.
+ * returned `true`, a resume without `due`. After any other call, save the new ID only if there is none
+ * yet: `identity.json` may still name the one from before, and `dispatchRestore` needs that one. Sends
+ * nothing.
  */
 export declare function dispatchInstallId(secretKey: string, storeDir: string, storeKey: string): Promise<Result<string | undefined>>;
 /** What `dispatchTakeOverSigning` found or did. */

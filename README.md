@@ -620,21 +620,26 @@ async function saveInstallId(succeeded) {
 // how it ended: that comes first. `signHere` is shown further below. After an error `restoring` stays
 // set, and the next start tries again.
 const restored = saved.restoring ? await signHere(restore) : undefined;
-// Resume work the signer has kept.
-// The count does not identify any approval or confirm a particular revocation.
+// Resume work the signer has kept. A result alone doesn't say that all went well: `due` says why other
+// work than the approvals isn't done.
 const resumed = await dispatchResume(secretKey, storeDir, storeKey);
-await saveInstallId(resumed.isOk());
-// Say what was refused. `dispatchResume` goes first: it tells the refusal of a kept approval only once,
-// while the next start asks for the restore again.
-const refused = [resumed, restored].find((answer) => answer?.isErr() && dispatchRefusal(answer.error));
-const refusal = refused && dispatchRefusal(refused.error);
+const due = resumed.isErr() ? resumed.error : resumed.value.due;
+await saveInstallId(due === null);
+// An approval that ended is named only this once: the user signs in from that app again.
+for (const { clientId, outcome, error } of resumed.isOk() ? resumed.value.approvals : []) {
+  // e.g. 'label-taken' or 'update-required', and none when the hour of the approval was over.
+  if (outcome === 'dropped') tellToSignInAgain(clientId, error && dispatchRefusal(error));
+}
+// Say what was refused.
+const refused = [due, restored?.isErr() && restored.error].find((error) => error && dispatchRefusal(error));
+const refusal = refused && dispatchRefusal(refused);
 // 'update-required' and 'store' last until the user does something. Others, like 'restore', can clear up.
 if (refusal === 'update-required') tellToUpdateTheApp(); // keep `storeDir` and `storeKey`
 else if (refusal === 'store') {
   // Saved before the store goes: if the app is closed meanwhile, the next start goes on with the restore.
   saved = await save({ ...saved, restoring: true });
   await startWithANewStore(); // an empty folder, a new `storeKey`, then `signHere(restore)`
-} else if (refusal) showWhy(refused.error); // e.g. 'label-taken', 'restore' or 'other-signer', see below
+} else if (refusal) showWhy(refused); // e.g. 'restore' or 'other-signer', see below
 ```
 
 When the user revokes access, save the identity and the exact Homeserver grant IDs
@@ -689,6 +694,18 @@ if (enrolled.value) {
   `other-signer`.
 - A first enrollment that the Dispatch didn't take is kept, with the pending code `retry`.
   `dispatchResume` goes on with it while the approval holds, and after that the next approval does.
+- `dispatchResume` names each approval it found unfinished in `approvals`, with `appId`, `clientId`,
+  `outcome` and `error`:
+  - `completed`: the app's grant went out.
+  - `pending`: a later call goes on with it.
+  - `unconfirmed`: the app may have its grant, as above. Every call within its hour says so.
+  - `dropped`: it ended, and only this call says so. The user signs in from the app again, whatever
+    the reason was. `error` says why. It is `null` when the hour was over, or when the signer stopped
+    for all of them, which `due` says.
+- `due` of `dispatchResume` says why the other work isn't done: a revocation, a restore or the signer's
+  own. It is `null` once that is done. `dispatchRefusal`, `dispatchPending` and `dispatchLabelHolder`
+  read `error` and `due` like the error of a call. The call itself fails only when the signer can't be
+  opened, and then nothing changed.
 - `first-enrollment-changed`, `first-account-present` and `other-signer` clear up only through
   `dispatchRestore` or `dispatchTakeOverSigning`: say so instead of offering the approval again.
 - `link` can also mean that the app and this signer are on versions that write the request
@@ -724,8 +741,9 @@ if (enrolled.value) {
   `dispatchTakeOverSigning` and `dispatchRevokeApp`: a restore or take-over can give this install a
   new ID, also when it was interrupted, and any of the other calls may finish it.
 - Replace an ID saved before only after a call that succeeded: a restore or take-over that returned
-  `signing`, a revocation that returned `true`. After any other call, save the new ID only if there is
-  none yet: `identity.json` may still name the one from before, and `dispatchRestore` needs that one.
+  `signing`, a revocation that returned `true`, a resume without `due`. After any other call, save the
+  new ID only if there is none yet: `identity.json` may still name the one from before, and
+  `dispatchRestore` needs that one.
 - `dispatchInstallId` returns no ID as long as this install signed nothing for the identity, for example
   after an approval refused with `first-account-present`. The ID saved before stays then.
 - If the store gets lost, an identity whose `identity.json` names the saved ID was managed by this
@@ -756,8 +774,8 @@ if (enrolled.value) {
   starts another try. When the call at the start answers `other`, a take-over was interrupted before
   it changed anything, or another device took over since. Tell the user that this device doesn't
   manage the identity.
-- `dispatchResume` can answer the pending codes `retry` and `clock` also when no approval is kept, as
-  when a server can't be reached. Nothing is lost: call it again later.
+- `due` can have the pending codes `retry` and `clock` also when no approval is kept, as when a server
+  can't be reached. Nothing is lost: call `dispatchResume` again later.
 - Apart from the call at each start, don't repeat a restore or take-over by yourself after an error
   without a pending code. The refusal `restore` means that this device can't sign for the identity:
   the signer's records are damaged, a file on the Homeserver can't be read or the Dispatch needs a

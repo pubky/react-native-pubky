@@ -441,7 +441,7 @@ class PubkyModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun dispatchResume(secretKey: String, storeDir: String, storeKey: String, promise: Promise) =
         runBinding("dispatchResume", promise) {
-            uniffi.pubkycore.dispatchResume(secretKey, storeDir, storeKey).toInt()
+            uniffi.pubkycore.dispatchResume(secretKey, storeDir, storeKey).toString()
         }
 
     @ReactMethod
