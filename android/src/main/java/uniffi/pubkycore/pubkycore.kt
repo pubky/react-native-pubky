@@ -1542,7 +1542,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pubkycore_checksum_func_dispatch_name_app() != 61337.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pubkycore_checksum_func_dispatch_restore() != 42508.toShort()) {
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_restore() != 2033.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_dispatch_resume() != 62835.toShort()) {
@@ -1551,10 +1551,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_pubkycore_checksum_func_dispatch_review_request() != 25917.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pubkycore_checksum_func_dispatch_revoke_app() != 9999.toShort()) {
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_revoke_app() != 44732.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_pubkycore_checksum_func_dispatch_take_over_signing() != 64620.toShort()) {
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_take_over_signing() != 19938.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_generate_mnemonic_phrase() != 38398.toShort()) {
@@ -4748,7 +4748,8 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
          *
          * An app is known by its active Homeserver grant. One without a grant is revoked all the same, but
          * `lost` and `reconnect` can't name it: both can be shorter than what is lost, or empty. One that
-         * stays connected without a grant is in [`dispatch_enrolled_apps`] by its App ID.
+         * stays connected without a grant is in [`dispatch_enrolled_apps`] by its App ID. An app whose
+         * client ID starts with `dispatch-app:` is named by its own App ID in all three.
          *
          * An account that this install or `remembered` signed for and its Dispatch lost is refused with
          * [`REFUSED_ACCOUNT_LOST`]. With `start_again`, for a user who asked to have this device set up
@@ -4817,14 +4818,16 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
          * Revoke at the identity's Dispatch every enrollment an approval on this device gave the app
          * `client_id` (Dispatch spec 12.2), once the user confirmed revoking its access. Returns
          * whether there was one. A revocation cut short goes on at [`dispatch_resume`]. So does one
-         * refused with [`REFUSED_OTHER_SIGNER`], should this install sign for the identity again: until
-         * then the app stays enrolled, and the user revokes it where the identity is managed.
+         * refused with [`REFUSED_OTHER_SIGNER`] or [`REFUSED_RESTORE`], should this install sign for the
+         * identity again: until then the app stays enrolled, and the user revokes it where the identity is
+         * managed.
          *
          * While the account is lost ([`REFUSED_ACCOUNT_LOST`]), the revocation is kept and answers
          * `dispatch-pending/retry`: it goes through once the account started again.
          *
          * Revoke the app's Homeserver grants only after a result or a `dispatch-pending` error. After any
-         * other error nothing may be kept, and an unfinished restore needs the grants to know the app.
+         * other error nothing may be kept, and an unfinished restore needs the grants to know the app. When
+         * they are needed for that and can't be read, the error has no code, also when the signer refused.
          */
     @Throws(PubkyCoreException::class) fun `dispatchRevokeApp`(`clientId`: kotlin.String, `secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.Boolean {
             return FfiConverterBoolean.lift(
@@ -4854,8 +4857,9 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
          * [`dispatch_resume`] finishes it. Only one that can't end any more is replaced by another, as
          * when the Dispatch lost the account once more. When another device started it first, its apps are
          * connected again, so the answer is `confirm` before one is cut off. Once the operator of the
-         * Dispatch has the account from before back, the start can't end either: nothing is written, and
-         * the answer is [`REFUSED_RESTORE`] until another install took over or signed a new version.
+         * Dispatch has the account from before back, the start can't end either. When it is published in
+         * `identity.json`, this starts the account once more. Otherwise nothing is written, and the answer
+         * is [`REFUSED_RESTORE`] until another install took over or signed a new version.
          */
     @Throws(PubkyCoreException::class) fun `dispatchTakeOverSigning`(`secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String, `confirmed`: kotlin.String? = null): kotlin.String {
             return FfiConverterString.lift(
