@@ -739,7 +739,8 @@ if (enrolled.value) {
   Homeserver grant has no known client ID. `dispatchEnrolledApps` and `dispatchLabelHolder` name it as
   `dispatch-app:<App ID in z-base-32>`, and `dispatchRevokeApp` takes that in place of a client ID, also
   once the client ID is known. So an app whose own client ID starts with `dispatch-app:` is refused with
-  `link`, and one that another signer approved is listed by its own App ID.
+  `link`, and one that another signer approved is listed by its own App ID, also in `lost` and
+  `reconnect`.
   If you learn the client ID from the app itself, for example because it runs on the same device,
   save it with `dispatchNameApp(appId, clientId, publicKey, storeDir, storeKey)`. Its `appId` is the
   same ID in another form, as 32 hex characters: decode the listed one from z-base-32 and encode its 16
@@ -784,27 +785,27 @@ if (enrolled.value) {
   when the user asks for it: the other one stops, and two installs that take over by themselves
   would do so in turns forever.
 - The refusal `account-lost` means that the identity's Dispatch lost its account for good, or went back
-  to an earlier version of it. `dispatchResume` has it in `due`, and `dispatchApproveRequest` is
-  refused with it. `dispatchRestore` answers it when this install was the signer, and `other` when
-  another one was. Offer the user to start it again, also right after the approval:
-  `dispatchTakeOverSigning` does so at the same Dispatch, also on the device that signed before, and
-  there `dispatchRestore` with `startAgain` does it without displacing another device that was faster.
-  The connected apps stay connected. Only one whose certificate can't be found doesn't, and `reconnect`
-  names it. There is no `confirm` for that, because without the start every app stays cut off. Both ask
-  the Dispatch themselves, so it is the same call whatever happened: an account that is served goes on
-  or is taken over, and nothing starts again in an outage, nor while the operator of the Dispatch may
-  still bring the account back: those answer the pending code `retry`. A start that was interrupted is
-  finished by the same call or by `dispatchResume`, never made a second time. When it can't be
-  finished, `dispatchResume` answers with a code again. After `account-lost`, because the Dispatch lost
-  the account once more, the same call makes another start. After `other-signer`, because another
-  device started it first, only the take-over goes on. The apps are connected again then, so it answers
-  `confirm` before it cuts one off. Another device that signed before learns it with `other-signer`.
-  After `restore`, the operator of the Dispatch has the account from before back. This device can't
-  sign for that one until another device took over or signed a new version, and
-  `dispatchTakeOverSigning` answers `restore` too until then. When the Dispatch had already taken the
-  start before that, this device keeps that answer, and once the signer's backup has the start, every
-  device has it. Nothing else is written then, so that they go on once the operator has the later account
-  back.
+  to an earlier version of it, also to one from before a start that is published in `identity.json`.
+  `dispatchResume` has it in `due`, and `dispatchApproveRequest` is refused with it. `dispatchRestore`
+  answers it when this install was the signer, and `other` when another one was. Offer the user to start
+  it again, also right after the approval: `dispatchTakeOverSigning` does so at the same Dispatch, also
+  on the device that signed before, and there `dispatchRestore` with `startAgain` does it without
+  displacing another device that was faster. The connected apps stay connected. Only one whose
+  certificate can't be found doesn't, and `reconnect` names it. There is no `confirm` for that, because
+  without the start every app stays cut off. Both ask the Dispatch themselves, so it is the same call
+  whatever happened: an account that is served goes on or is taken over, and nothing starts again in an
+  outage, nor while the operator of the Dispatch may still bring the account back: those answer the
+  pending code `retry`. A start that was interrupted is finished by the same call or by
+  `dispatchResume`, never made a second time. When it can't be finished, `dispatchResume` answers with a
+  code again. After `account-lost`, because the Dispatch lost the account once more, the same call makes
+  another start. After `other-signer`, because another device started it first, only the take-over goes
+  on. The apps are connected again then, so it answers `confirm` before it cuts one off. Another device
+  that signed before learns it with `other-signer`. After `restore`, the operator of the Dispatch has
+  the account from before back, and the start isn't published in `identity.json`. This device can't sign
+  for that account until another device took over or signed a new version, and `dispatchTakeOverSigning`
+  answers `restore` too until then. When the Dispatch had already taken the start before that, this
+  device keeps that answer, and once the signer's backup has the start, every device has it. Nothing
+  else is written then, so that they go on once the operator has the later account back.
 - After an interruption or a `dispatchPending` error, make the same call again: it finishes what it
   started. `dispatchResume`, `dispatchApproveRequest` and `dispatchRevokeApp` finish it too, without
   naming the apps to connect again. The install ID doesn't show that either, as it can stay the same.
@@ -851,6 +852,8 @@ if (enrolled.value) {
   the app that manages the identity. While the account is lost, the answer is the pending code `retry`.
   While a restore or take-over is unfinished, or an app is listed by its App ID, only
   the grants tell which apps are the client's, and `dispatchAppEnrolled` answers `true` for every app.
+  When the grants can't be read then, `dispatchRevokeApp` fails without a code, also where it is
+  refused with `other-signer` otherwise: let the user try again.
 
 ```js
 const restore = (survey) => dispatchRestore(secretKey, storeDir, storeKey, saved.installId, survey);
