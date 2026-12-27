@@ -850,8 +850,8 @@ export async function dispatchReviewRequest(
  * than the one it showed, or a Dispatch other than the one it showed. `storeKey` must not be
  * empty here: generate it before the first approval.
  *
- * `account-lost` says that the Dispatch lost the account: offer `dispatchTakeOverSigning` then. The app
- * asks again after that.
+ * `account-lost` says that the Dispatch lost the account: offer `dispatchRestore` with `startAgain`
+ * then, which displaces no other device, or `dispatchTakeOverSigning`. The app asks again after that.
  */
 export async function dispatchApproveRequest(
   authUrl: string,

@@ -372,8 +372,8 @@ export declare function dispatchReviewRequest(authUrl: string, publicKey: string
  * than the one it showed, or a Dispatch other than the one it showed. `storeKey` must not be
  * empty here: generate it before the first approval.
  *
- * `account-lost` says that the Dispatch lost the account: offer `dispatchTakeOverSigning` then. The app
- * asks again after that.
+ * `account-lost` says that the Dispatch lost the account: offer `dispatchRestore` with `startAgain`
+ * then, which displaces no other device, or `dispatchTakeOverSigning`. The app asks again after that.
  */
 export declare function dispatchApproveRequest(authUrl: string, secretKey: string, storeDir: string, storeKey: string, review: DispatchEnrollmentReview): Promise<Result<void>>;
 /**
