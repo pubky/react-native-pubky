@@ -466,12 +466,12 @@ int8_t uniffi_pubkycore_fn_func_dispatch_name_app(RustBuffer app_id, RustBuffer 
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_RESTORE
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_RESTORE
-RustBuffer uniffi_pubkycore_fn_func_dispatch_restore(RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustBuffer remembered, RustBuffer confirmed, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_pubkycore_fn_func_dispatch_restore(RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustBuffer remembered, RustBuffer confirmed, int8_t start_again, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_RESUME
 #define UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_RESUME
-uint32_t uniffi_pubkycore_fn_func_dispatch_resume(RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_pubkycore_fn_func_dispatch_resume(RustBuffer secret_key, RustBuffer store_dir, RustBuffer store_key, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_PUBKYCORE_FN_FUNC_DISPATCH_REVIEW_REQUEST
