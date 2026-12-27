@@ -701,6 +701,10 @@ if (enrolled.value) {
   `other-signer`.
 - A first enrollment that the Dispatch didn't take is kept, with the pending code `retry`.
   `dispatchResume` goes on with it while the approval holds, and after that the next approval does.
+  When the next link names another Dispatch, because the first was wrong or is gone, the review shows
+  that one, and approving starts over there. As long as the approval of another app waits for the first
+  one, at most its hour, the review shows that one and nothing changes. The same app on another phone
+  counts as another one, and so does an app that asks again with new keys.
 - `dispatchResume` names each approval it found unfinished in `approvals`, with `appId`, `clientId`,
   `outcome` and `error`:
   - `completed`: the app's grant went out.
@@ -720,7 +724,8 @@ if (enrolled.value) {
   `dispatchTakeOverSigning` or `dispatchRestore` with `startAgain`: say so instead of offering the
   approval again.
 - `link` can also mean that the app and this signer are on versions that write the request
-  differently. Both have to be on Paykit v0.2.0-rc6 or newer.
+  differently. Both have to be on Paykit v0.2.0-rc6 or newer. An app that asks to take over signing is
+  refused with it too.
 - A relay on `localhost` or in a local network can't get an approval. A link is refused with `link`
   unless its relay is over HTTPS on port 443, and also when the relay's host is a private IP address. A
   host name that leads to a private address, such as `localhost`, shows only when the approval is sent:
@@ -730,11 +735,11 @@ if (enrolled.value) {
   disconnects it first. It may never have used its approval, and `listGrants` doesn't show it
   then. `dispatchEnrolledApps(publicKey, storeDir, storeKey)` does. Until the Dispatch took that
   revocation, a request for the label is kept and answered with the pending code `retry`.
-- After a restore or take-over, an app that stays connected without a Homeserver grant has no known
-  client ID. `dispatchEnrolledApps` and `dispatchLabelHolder` name it as
+- After a restore or take-over without a usable signer's backup, an app that stays connected without a
+  Homeserver grant has no known client ID. `dispatchEnrolledApps` and `dispatchLabelHolder` name it as
   `dispatch-app:<App ID in z-base-32>`, and `dispatchRevokeApp` takes that in place of a client ID, also
   once the client ID is known. So an app whose own client ID starts with `dispatch-app:` is refused with
-  `link`.
+  `link`, and one that another signer approved is listed by its own App ID.
   If you learn the client ID from the app itself, for example because it runs on the same device,
   save it with `dispatchNameApp(appId, clientId, publicKey, storeDir, storeKey)`. Its `appId` is the
   same ID in another form, as 32 hex characters: decode the listed one from z-base-32 and encode its 16
@@ -743,10 +748,8 @@ if (enrolled.value) {
   client ID is being revoked.
 - An approval never replaces another app of the same client ID: the user can have the app on two
   phones. `dispatchRevokeApp` with the client ID revokes both, and with `dispatch-app:` and the `appId`
-  of the review, which is in z-base-32, that one alone. That works once the approval is signed. While it
-  is only kept, `dispatchAppEnrolled` and `dispatchRevokeApp` can answer `false` for the App ID, and a
-  later `dispatchResume` still connects the app. Only the client ID cancels such an approval, and it
-  revokes the client's other apps too: say so before the user confirms.
+  of the review, which is in z-base-32, that one alone. That also cancels its approval while it is only
+  kept.
 - Save `dispatchInstallId(secretKey, storeDir, storeKey)` in device-only secure storage, beside
   `storeKey`. Read it after every `dispatchApproveRequest`, `dispatchResume`, `dispatchRestore`,
   `dispatchTakeOverSigning` and `dispatchRevokeApp`: a restore or take-over can give this install a
@@ -794,8 +797,14 @@ if (enrolled.value) {
   finished by the same call or by `dispatchResume`, never made a second time. When it can't be
   finished, `dispatchResume` answers with a code again. After `account-lost`, because the Dispatch lost
   the account once more, the same call makes another start. After `other-signer`, because another
-  device started it first, only the take-over does. The apps are connected again then, so it answers
+  device started it first, only the take-over goes on. The apps are connected again then, so it answers
   `confirm` before it cuts one off. Another device that signed before learns it with `other-signer`.
+  After `restore`, the operator of the Dispatch has the account from before back. This device can't
+  sign for that one until another device took over or signed a new version, and
+  `dispatchTakeOverSigning` answers `restore` too until then. When the Dispatch had already taken the
+  start before that, this device keeps that answer, and once the signer's backup has the start, every
+  device has it. Nothing else is written then, so that they go on once the operator has the later account
+  back.
 - After an interruption or a `dispatchPending` error, make the same call again: it finishes what it
   started. `dispatchResume`, `dispatchApproveRequest` and `dispatchRevokeApp` finish it too, without
   naming the apps to connect again. The install ID doesn't show that either, as it can stay the same.
