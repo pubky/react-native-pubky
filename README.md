@@ -599,7 +599,7 @@ if (isDispatchEnrollmentUrl(authUrl)) {
     // For 'unconfirmed', check the original request in the app. The grant may
     // have arrived. dispatchResume skips this approval to avoid a second grant and
     // keeps it, past its hour too, until the app is revoked.
-    if (pending === 'unconfirmed') tellToCheckTheApp();
+    if (pending === 'unconfirmed') tellToCheckTheApp(review.value.clientId);
     // 'retry' and 'clock' can resume within the original approval window.
   }
   await saveInstallId(approved.isOk());
@@ -629,6 +629,7 @@ await saveInstallId(due === null);
 // An approval that ended is named only this once.
 const stopped = due && dispatchRefusal(due);
 for (const { clientId, outcome, error } of resumed.isOk() ? resumed.value.approvals : []) {
+  if (outcome === 'unconfirmed') tellToCheckTheApp(clientId); // as above, at each start within its hour
   if (outcome !== 'dropped') continue;
   // The signer stopped for all of them, and the one that found that out has the code of `due` too. What it
   // says comes first, see below: until the user did that, signing in from the app again would be refused.
