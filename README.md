@@ -630,9 +630,9 @@ await saveInstallId(due === null);
 const stopped = due && dispatchRefusal(due);
 for (const { clientId, outcome, error } of resumed.isOk() ? resumed.value.approvals : []) {
   if (outcome !== 'dropped') continue;
-  // The signer stopped for all of them. What `due` says comes first, see below: until the user did that,
-  // signing in from the app again would be refused too.
-  if (!error && stopped) tellThatItEnded(clientId);
+  // The signer stopped for all of them, and the one that found that out has the code of `due` too. What it
+  // says comes first, see below: until the user did that, signing in from the app again would be refused.
+  if (stopped && (!error || dispatchRefusal(error) === stopped)) tellThatItEnded(clientId);
   // e.g. 'label-taken' or 'update-required', and none when the hour of the approval was over.
   else tellToSignInAgain(clientId, error && dispatchRefusal(error));
 }
@@ -707,8 +707,9 @@ if (enrolled.value) {
   - `pending`: a later call goes on with it.
   - `unconfirmed`: the app may have its grant, as above. Every call within its hour says so.
   - `dropped`: it ended, and only this call says so. The user signs in from the app again, whatever
-    the reason was. `error` says why. It is `null` when the hour was over, or when the signer stopped
-    for all of them, which `due` says: then the user signs in again only once that is solved.
+    the reason was. `error` says why, and it is `null` when the hour was over. When the signer stopped
+    for all of them, `due` says why, and `error` is `null` or has the same code, such as `account-lost`:
+    then the user signs in again only once that is solved.
 - `due` of `dispatchResume` says why the other work isn't done: a revocation, a restore or the signer's
   own. It is `null` once that is done. `dispatchRefusal`, `dispatchPending` and `dispatchLabelHolder`
   read `error` and `due` like the error of a call. The call itself fails only when the signer can't be

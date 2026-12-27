@@ -317,7 +317,8 @@ export interface DispatchResumedApproval {
     /**
      * Why it was dropped or still waits, where that is known. `dispatchRefusal`, `dispatchPending` and
      * `dispatchLabelHolder` read it. `null` for one that was dropped because its hour was over, or
-     * together with the others because the signer stopped, which `due` says.
+     * together with the others because the signer stopped, which `due` says. The one that found that out
+     * can have the code of `due` too, such as `account-lost`.
      */
     error: string | null;
 }
