@@ -545,6 +545,620 @@ export async function listGrants(
   );
 }
 
+/** A path a protocol adds to the app's grant, with what it is for. */
+export interface DispatchGrantPath {
+  path: string;
+  purpose: string;
+}
+
+/** What the user approves when an app asks to enroll in Pubky Dispatch through Pubky Auth. */
+export interface DispatchEnrollmentReview {
+  /** Which link this is the review of, its relay and secret included: approval takes only this one. */
+  request: string;
+  /** The identity it was reviewed for: approval takes it only for this one. */
+  identity: string;
+  /** The App ID, z-base-32. */
+  appId: string;
+  /** The client ID the app names itself with in the auth request. */
+  clientId: string;
+  /** The scopes asked for. */
+  scopes: string[];
+  /** The Dispatch permissions the app's certificate will carry. */
+  permissions: string[];
+  /** The scopes whose shared data keys the approval hands to the app. */
+  keyedScopes: string[];
+  /** The paths the protocols add to the app's grant. */
+  grantPaths: DispatchGrantPath[];
+  /** The Homeserver capabilities the grant gives: exactly the auth request's. */
+  capabilities: string;
+  /** The Dispatch the identity is enrolled at, or will be enrolled at on approval. */
+  dispatchOrigin: string;
+  /** When false, approving first enrolls the identity at `dispatchOrigin`. */
+  enrolled: boolean;
+  /**
+   * Whether approving renews this App ID, which an approval on this device enrolled before.
+   * Approval refuses a renewal the review didn't show.
+   */
+  renews: boolean;
+  /**
+   * The certificate the renewal replaces, when `renews`: approval refuses once another one
+   * replaced it, an automatic renewal included, so the user confirms a fresh review.
+   */
+  renewsCertificate: string | null;
+  /**
+   * Whether this request was approved already and its answer sent, so there is nothing to
+   * confirm: send the user back to the app.
+   */
+  approvalSent: boolean;
+}
+
+/**
+ * Whether a Pubky Auth link carries an app's Pubky Dispatch enrollment request
+ * (`x-pubky-dispatch-request` among its query parameters). Matches the native parser: the
+ * scheme in any case, parameter names percent-decoded, nothing after `#`.
+ */
+export function isDispatchEnrollmentUrl(authUrl: string): boolean {
+  // The URL parser drops leading and trailing spaces and control characters, and tabs and
+  // line breaks anywhere, too.
+  const url = authUrl
+    // eslint-disable-next-line no-control-regex
+    .replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '')
+    .replace(/[\t\n\r]/g, '');
+  if (!/^pubky(auth|ring):/i.test(url)) return false;
+  const [beforeFragment = ''] = url.split('#');
+  const query = beforeFragment.split('?').slice(1).join('?');
+  return query.split('&').some((pair) => {
+    const [name = ''] = pair.split('=');
+    try {
+      return (
+        decodeURIComponent(name.replace(/\+/g, ' ')) ===
+        'x-pubky-dispatch-request'
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** Why the Dispatch signer refused a request, for a message in the user's language. */
+export type DispatchRefusal =
+  | 'no-dispatch'
+  | 'other-pubky'
+  | 'outside-paths'
+  | 'signature'
+  /**
+   * Also when the app and this signer are on versions that write the request differently, and when
+   * the app's client ID starts with `dispatch-app:`.
+   */
+  | 'link'
+  | 'origin'
+  | 'request'
+  /**
+   * Another app or device set the identity up before this device could. It can be this app before a
+   * reinstall: go on with `dispatchRestore`, or else `dispatchTakeOverSigning`. Approving again is
+   * refused the same way.
+   */
+  | 'first-enrollment-changed'
+  /**
+   * The identity already has a Dispatch account this device's signer doesn't hold (a reinstall,
+   * a new phone or a second device). This device can't approve or revoke for it before
+   * `dispatchRestore` after a reinstall, or else `dispatchTakeOverSigning`.
+   */
+  | 'first-account-present'
+  /**
+   * Another app or device manages the identity now: this device signs nothing for it before
+   * `dispatchTakeOverSigning`.
+   */
+  | 'other-signer'
+  /**
+   * Another connected app holds the shop label the request asks for: disconnect it first.
+   * `dispatchLabelHolder` names it.
+   */
+  | 'label-taken'
+  /**
+   * The identity's Dispatch lost its account for good, or went back to an earlier version of it. Every
+   * app stays cut off until the user has this device or another one start the account again, with
+   * `dispatchTakeOverSigning` or `dispatchRestore` and `startAgain`: offer that, and never start it by
+   * yourself. In an outage, and while the operator of the Dispatch may still bring the account back,
+   * the calls answer the pending code `retry` instead.
+   */
+  | 'account-lost'
+  /**
+   * This device can't sign for the identity: the signer's records are damaged or hold an alarm, the
+   * signer's backup or `identity.json` can't be read, or the Dispatch needs a newer signer. Approvals,
+   * resumes and revocations answer it too, not only `dispatchRestore` and `dispatchTakeOverSigning`.
+   * Don't repeat the call by yourself. Offer the user the take-over or `dispatchRestore` with
+   * `startAgain`, which clear an alarm about a copy of `identity.json` that contradicted the records.
+   * They can also try again later, as a Dispatch that fails for a moment can give the same answer.
+   */
+  | 'restore'
+  /**
+   * The store in `storeDir` can't be read with `storeKey`: it was made with another key, or it is
+   * damaged. It stays so. Go on with an empty folder and a new key, and call `dispatchRestore`.
+   * An error without a code can clear up, as when the folder can't be reached.
+   */
+  | 'store'
+  /**
+   * A newer version of the signer wrote this device's signer records, the signer's backup or
+   * `identity.json`. Keep `storeDir` and `storeKey`, and tell the user to update the app: the updated
+   * one makes the same call. A revocation stays kept, and can have reached the Dispatch already.
+   * An approval gets this refusal too when a newer version connected the same app before: the app
+   * keeps its access, and it asks again after the update.
+   */
+  | 'update-required';
+
+/**
+ * A saved Dispatch operation is still pending. For `unconfirmed` the grant may
+ * already have reached the requesting app. Check that original request. Never
+ * send a second grant. Resume leaves an unconfirmed delivery pending.
+ * `retry` indicates a network or service interruption. `clock` indicates a
+ * clock mismatch. An undelivered approval expires one hour after the user
+ * confirmed it on the device clock. A revocation has no deadline.
+ */
+export type DispatchPending = 'retry' | 'clock' | 'unconfirmed';
+
+/**
+ * How far `dispatchResume` got with a kept approval:
+ * - `completed`: the app's grant went out.
+ * - `pending`: it stays kept, and a later call goes on with it.
+ * - `unconfirmed`: the app may have its grant, as `DispatchPending` says. Every call within its hour
+ *   answers so.
+ * - `dropped`: it ended without a grant, and only this call says so. The user signs in from the app
+ *   again.
+ */
+export type DispatchApprovalOutcome =
+  | 'completed'
+  | 'pending'
+  | 'unconfirmed'
+  | 'dropped';
+
+/** An approval that `dispatchResume` found unfinished. */
+export interface DispatchResumedApproval {
+  /** The App ID, z-base-32. */
+  appId: string;
+  /** The client ID it was approved for. */
+  clientId: string;
+  outcome: DispatchApprovalOutcome;
+  /**
+   * Why it was dropped or still waits, where that is known. `dispatchRefusal`, `dispatchPending` and
+   * `dispatchLabelHolder` read it. `null` for one that was dropped because its hour was over, or
+   * together with the others because the signer stopped, which `due` says. The one that found that out
+   * can have the code of `due` too, such as `account-lost`.
+   */
+  error: string | null;
+}
+
+/** What `dispatchResume` did. */
+export interface DispatchResumed {
+  /** The approvals it found unfinished, only the newest one of each app. */
+  approvals: DispatchResumedApproval[];
+  /**
+   * Why the other work isn't done: a revocation, a restore or the signer's own. `dispatchRefusal` and
+   * `dispatchPending` read it. `null` once it is done. The pending code `retry` also when more of the
+   * signer's own work is due than one call does.
+   */
+  due: string | null;
+}
+
+/** The error of a call, or a text that `dispatchResume` answers in place of one. */
+type DispatchError = { message: string } | string;
+
+const dispatchMessage = (error: DispatchError): string =>
+  typeof error === 'string' ? error : error.message;
+
+/**
+ * The Dispatch code an error starts with, and whether it is a refusal or a kept approval. Both
+ * bridges pass the native message as is, code first; a code quoted later (a path, a server's
+ * reply) doesn't count.
+ */
+function dispatchCode(
+  error: DispatchError
+): ['refused' | 'pending', string] | undefined {
+  const match = /^dispatch-(refused|pending)\/([a-z-]+):/.exec(
+    dispatchMessage(error)
+  );
+  return match
+    ? [match[1] as 'refused' | 'pending', match[2] ?? '']
+    : undefined;
+}
+
+/**
+ * The pending reason that an error from a Dispatch call carries, or a text of `DispatchResumed`, if
+ * it is one.
+ */
+export function dispatchPending(
+  error: DispatchError
+): DispatchPending | undefined {
+  const [kind, code] = dispatchCode(error) ?? [];
+  if (kind !== 'pending') return undefined;
+  return code === 'retry' || code === 'clock' || code === 'unconfirmed'
+    ? code
+    : undefined;
+}
+
+/**
+ * The refusal that an error from a Dispatch call carries, or a text of `DispatchResumed`, if it is
+ * one.
+ */
+export function dispatchRefusal(
+  error: DispatchError
+): DispatchRefusal | undefined {
+  const [kind, code] = dispatchCode(error) ?? [];
+  if (kind !== 'refused') return undefined;
+  const known: DispatchRefusal[] = [
+    'no-dispatch',
+    'other-pubky',
+    'outside-paths',
+    'signature',
+    'link',
+    'origin',
+    'request',
+    'first-enrollment-changed',
+    'first-account-present',
+    'other-signer',
+    'label-taken',
+    'account-lost',
+    'restore',
+    'store',
+    'update-required',
+  ];
+  return known.find((refusal) => refusal === code);
+}
+
+/**
+ * The connected app a `label-taken` refusal names, as `dispatchEnrolledApps` lists it, or
+ * `undefined` when this device doesn't know it.
+ */
+export function dispatchLabelHolder(error: DispatchError): string | undefined {
+  // An app chooses its client ID, line breaks included.
+  return (
+    /^dispatch-refused\/label-taken: ([^]+)$/.exec(
+      dispatchMessage(error)
+    )?.[1] ?? undefined
+  );
+}
+
+/**
+ * Check a Dispatch enrollment request carried by a Pubky Auth URL for the identity `publicKey`
+ * and say what approving it grants. Signs and sends nothing, and needs no secret key.
+ *
+ * `storeDir` is an absolute directory for this device's Dispatch signer, which must stay out of
+ * backups: its records open only with `storeKey`, which stays on the device. On iOS this module
+ * excludes it; on Android pick a folder under `noBackupFilesDir`, or leave it out of the app's
+ * backup rules (or turn backups off).
+ * `storeKey` is 64 hex characters, generated once and kept in device-only secure storage. An empty
+ * `storeKey` means this device has no signer store yet: the identity isn't enrolled.
+ */
+export async function dispatchReviewRequest(
+  authUrl: string,
+  publicKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<DispatchEnrollmentReview>> {
+  return typedResult('dispatchReviewRequest', async () =>
+    parseNativeJson<DispatchEnrollmentReview>(
+      await Pubky.dispatchReviewRequest(authUrl, publicKey, storeDir, storeKey)
+    )
+  );
+}
+
+/**
+ * Approve a Dispatch enrollment request the user confirmed: enroll the identity if needed,
+ * sign the approval, hand it to the app, then grant exactly the requested capabilities.
+ * `review` is the review of `authUrl` the user confirmed, as `dispatchReviewRequest` gave it:
+ * approval refuses a review of another request or identity, a renewal of a certificate other
+ * than the one it showed, or a Dispatch other than the one it showed. `storeKey` must not be
+ * empty here: generate it before the first approval.
+ *
+ * `account-lost` says that the Dispatch lost the account: offer `dispatchRestore` with `startAgain`
+ * then, which displaces no other device, or `dispatchTakeOverSigning`. The app asks again after that.
+ */
+export async function dispatchApproveRequest(
+  authUrl: string,
+  secretKey: string,
+  storeDir: string,
+  storeKey: string,
+  review: DispatchEnrollmentReview
+): Promise<Result<void>> {
+  return typedResult('dispatchApproveRequest', async () => {
+    await Pubky.dispatchApproveRequest(
+      authUrl,
+      secretKey,
+      storeDir,
+      storeKey,
+      JSON.stringify(review)
+    );
+  });
+}
+
+/**
+ * Finish approvals, revocations, restores and take-overs that were interrupted, and run the
+ * Dispatch signer's periodic work. Returns what became of each approval, and whether the other work is
+ * done. Call it at start and from time to time.
+ *
+ * A result alone doesn't say that all went well: read `due` and each approval. For an identity with a
+ * `dispatchInstallId`, `due` is `null` only while this install signs for it. An error means that the
+ * signer couldn't be opened and nothing changed, with one exception.
+ *
+ * "the native library doesn't answer in the form this version reads" comes after the native work: that
+ * library answers with a count. Approvals may have been delivered or dropped then, and nothing says
+ * which.
+ *
+ * What may clear up has the `dispatchPending` code `retry` or `clock`, also when no approval is kept:
+ * call it again later.
+ *
+ * It doesn't tell when it finished a restore or take-over, and `dispatchApproveRequest` and
+ * `dispatchRevokeApp` can finish one too. So save a flag before each `dispatchRestore` and
+ * `dispatchTakeOverSigning`. While it is set, call `dispatchRestore` with the saved ID at each start,
+ * before this: `reconnect` names the apps to connect again, and `other` says that this install doesn't
+ * sign, as after a take-over that was interrupted early. Clear the flag once the user saw that and,
+ * after `signing`, the new ID is saved, and also after `none` or a `confirm` that they declined.
+ */
+export async function dispatchResume(
+  secretKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<DispatchResumed>> {
+  return typedResult('dispatchResume', async () => {
+    const resumed = parseNativeJson<Partial<DispatchResumed> | null>(
+      await Pubky.dispatchResume(secretKey, storeDir, storeKey)
+    );
+    const { approvals, due } = resumed ?? {};
+    // Earlier libraries answer how many approvals they sent, which says nothing about the rest.
+    if (
+      !Array.isArray(approvals) ||
+      (due !== null && typeof due !== 'string')
+    ) {
+      throw new Error(
+        "the native library doesn't answer in the form this version reads"
+      );
+    }
+    return { approvals, due };
+  });
+}
+
+/**
+ * The ID of this install's signer for the identity of `secretKey` (hex), or `undefined` as long as
+ * this install signed nothing for it, for example after an approval refused with
+ * `first-account-present`: then an ID saved before stays. Keep it in device-only secure storage,
+ * beside `storeKey`: if the store gets lost, an identity whose `identity.json` names this ID was
+ * managed by this install. It is 16 bytes in hex, and `signer` in that file is base64url without
+ * padding: compare the bytes.
+ *
+ * A restore or take-over can give this install a new ID, also when it was interrupted, and any other
+ * call may finish it. So read it after every `dispatchApproveRequest`, `dispatchResume`,
+ * `dispatchRestore`, `dispatchTakeOverSigning` and `dispatchRevokeApp`. Replace an ID saved before only
+ * after a call that succeeded: a restore or take-over that returned `signing`, a revocation that
+ * returned `true`, a resume without `due`. After any other call, save the new ID only if there is none
+ * yet: `identity.json` may still name the one from before, and `dispatchRestore` needs that one. Sends
+ * nothing.
+ */
+export async function dispatchInstallId(
+  secretKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<string | undefined>> {
+  return typedResult(
+    'dispatchInstallId',
+    async () =>
+      (await Pubky.dispatchInstallId(secretKey, storeDir, storeKey)) ??
+      undefined
+  );
+}
+
+/** What `dispatchTakeOverSigning` found or did. */
+export type DispatchTakenOver =
+  | {
+      /**
+       * `signing`: this install signs for the identity. `none`: the identity has no Dispatch account,
+       * or one that only the next approval sets up.
+       */
+      state: 'signing' | 'none';
+      /**
+       * The client IDs of the apps that lost their Dispatch enrollment, because the signer's backup
+       * couldn't be used or a lost account started again, until the user connects them again.
+       */
+      reconnect: string[];
+    }
+  | {
+      /**
+       * Nothing was changed yet: the signer's backup can't be used, and going on disconnects apps
+       * from the Dispatch. Ask the user first.
+       */
+      state: 'confirm';
+      reconnect: string[];
+      /**
+       * The client IDs of those apps. An app without an active Homeserver grant can't be named, so
+       * the list may be too short, or empty.
+       */
+      lost: string[];
+      /**
+       * Pass it as `confirmed` once the user agreed to lose these apps. If something changed
+       * meanwhile, the answer is `confirm` again.
+       */
+      survey: string;
+    };
+
+/** What `dispatchRestore` found or did. */
+export type DispatchRestored =
+  | DispatchTakenOver
+  /** Another app or device signs for the identity, and nothing was done. */
+  | { state: 'other'; reconnect: string[] };
+
+/**
+ * Have this install sign for the identity of `secretKey` again after its signer records were lost,
+ * for example by a reinstall. Call it as part of the user's own action, which confirms it: restoring
+ * the identity, or signing in with it. It restores only when the identity's Dispatch names
+ * `remembered`, the ID `dispatchInstallId` gave before, or this install. `storeKey` must not be
+ * empty here: after a reinstall, generate a new one first. `confirmed` is the `survey` of a
+ * `confirm` answer the user agreed to.
+ *
+ * An account that this install signed for and its Dispatch lost is refused with `account-lost`. Pass
+ * `startAgain` when the user asks to have this device set up again: then the account starts again, as
+ * with `dispatchTakeOverSigning`, and an alarm of the signer is cleared (the refusal `restore`). Unlike
+ * that call it never takes the place of another app or device: one that started the account first goes
+ * on signing, and the answer is `other`. When that happens during this call, it can fail first, also
+ * with the refusal `restore`, and the next one says it.
+ *
+ * After each call, read `dispatchInstallId`. The ID saved before is replaced only after `signing`.
+ * After an interruption or a `dispatchPending` error, call it again: it finishes what it started.
+ */
+export async function dispatchRestore(
+  secretKey: string,
+  storeDir: string,
+  storeKey: string,
+  remembered: string | undefined,
+  confirmed?: string,
+  startAgain = false
+): Promise<Result<DispatchRestored>> {
+  return typedResult('dispatchRestore', async () =>
+    parseNativeJson<DispatchRestored>(
+      await Pubky.dispatchRestore(
+        secretKey,
+        storeDir,
+        storeKey,
+        remembered ?? null,
+        confirmed ?? null,
+        startAgain
+      )
+    )
+  );
+}
+
+/**
+ * Have this install sign for the identity of `secretKey` in place of the app or device that signs
+ * for it now, which stops. Call it only when the user asks for it, never by itself. It goes on and
+ * answers like `dispatchRestore`, except that `state` is never `other`.
+ *
+ * Where the Dispatch lost the account for good, this starts the account again there, also when this
+ * install signed for it before. It asks the Dispatch itself, so it is the same call whatever happened,
+ * and in an outage, or while the operator of the Dispatch may still bring the account back, it fails
+ * with the pending code `retry`. There is no `confirm` for it: every app is cut off until then, and
+ * `reconnect` names those that stay so. After an interruption this call or `dispatchResume` finishes
+ * it, and it isn't made twice. Only one that can't end any more is replaced by another, as when the
+ * Dispatch lost the account once more, or another device started it first. Its apps are connected
+ * again then, so the answer is `confirm` before one is cut off.
+ */
+export async function dispatchTakeOverSigning(
+  secretKey: string,
+  storeDir: string,
+  storeKey: string,
+  confirmed?: string
+): Promise<Result<DispatchTakenOver>> {
+  return typedResult('dispatchTakeOverSigning', async () =>
+    parseNativeJson<DispatchTakenOver>(
+      await Pubky.dispatchTakeOverSigning(
+        secretKey,
+        storeDir,
+        storeKey,
+        confirmed ?? null
+      )
+    )
+  );
+}
+
+/**
+ * The client IDs of the apps that approvals on this device enrolled for the identity `publicKey`.
+ * They include an app that never used its approval, which `listGrants` doesn't show:
+ * `dispatchRevokeApp` disconnects it too. An app whose approval isn't signed yet, or whose
+ * revocation is under way, isn't listed. One that left by itself, as when the user unlinked the
+ * pubky in it, is listed until the next `dispatchResume`. Needs no secret key; an empty `storeKey`
+ * means this device has no signer store yet.
+ *
+ * Apps that a restore or take-over kept connected are listed too. One whose client ID neither an
+ * active Homeserver grant nor the signer's backup has is listed as
+ * `dispatch-app:<App ID in z-base-32>`, and `dispatchRevokeApp` takes that in place of a client ID,
+ * also once the client ID is known.
+ * `dispatchNameApp` gives it one, and takes the App ID in hex.
+ */
+export async function dispatchEnrolledApps(
+  publicKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<string[]>> {
+  return typedResult('dispatchEnrolledApps', () =>
+    Pubky.dispatchEnrolledApps(publicKey, storeDir, storeKey)
+  );
+}
+
+/**
+ * Give an app that `dispatchEnrolledApps` lists by its App ID the client ID that you learned from
+ * the app itself. `appId` is that App ID as 32 hex characters, and not in the z-base-32 of the list
+ * and of `DispatchEnrollmentReview`: decode it, and encode its 16 bytes in hex. The app is listed and
+ * revoked by that client ID from then on, together with the client's other apps. Resolves whether the
+ * client ID was saved.
+ *
+ * `false` changes nothing: this device doesn't know the app or knows a client ID for it, or the user
+ * is revoking the app or that client ID. Once such a revocation went through, the client ID can be
+ * given. Needs no secret key; an empty `storeKey` means this device has no signer store yet.
+ */
+export async function dispatchNameApp(
+  appId: string,
+  clientId: string,
+  publicKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<boolean>> {
+  return typedResult('dispatchNameApp', async () =>
+    Boolean(
+      await Pubky.dispatchNameApp(
+        appId,
+        clientId,
+        publicKey,
+        storeDir,
+        storeKey
+      )
+    )
+  );
+}
+
+/**
+ * Whether this device has Dispatch work for the app `clientId` of the identity `publicKey`: an
+ * enrollment an approval gave it, an approval kept but not signed yet, or a revocation kept for
+ * `dispatchResume`. When true, revoking its access should also call `dispatchRevokeApp`, which
+ * revokes or cancels that work. While a restore or take-over is unfinished, or an app is listed by
+ * its App ID, it is true for every app, and `dispatchRevokeApp` finds out. Needs no secret key; an
+ * empty `storeKey` means this device has no signer store yet.
+ */
+export async function dispatchAppEnrolled(
+  clientId: string,
+  publicKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<boolean>> {
+  return typedResult('dispatchAppEnrolled', async () =>
+    Boolean(
+      await Pubky.dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey)
+    )
+  );
+}
+
+/**
+ * Revoke at the identity's Dispatch the enrollments an approval on this device gave the app
+ * `clientId`, once the user confirmed revoking its access. Resolves whether there was one.
+ * `clientId` can be any name `dispatchEnrolledApps` lists, also `dispatch-app:<App ID in z-base-32>`.
+ * That form, with the `appId` of a review, revokes a single app also when others have the same client
+ * ID, or cancels its approval while that is only kept.
+ * The decision is kept from the start: the app's App IDs are never approved again, even when
+ * this fails. A failure with `dispatchPending` keeps the revocation, and `dispatchResume`
+ * finishes it later without telling which app; go on revoking the app's Homeserver access
+ * then, since its enrollment is on its way out. After any other error the app can still be enrolled:
+ * leave its Homeserver grants alone, and let the user try again. After `other-signer` that can't
+ * help on this device: the user revokes the app where the identity is managed.
+ */
+export async function dispatchRevokeApp(
+  clientId: string,
+  secretKey: string,
+  storeDir: string,
+  storeKey: string
+): Promise<Result<boolean>> {
+  return typedResult('dispatchRevokeApp', async () =>
+    Boolean(
+      await Pubky.dispatchRevokeApp(clientId, secretKey, storeDir, storeKey)
+    )
+  );
+}
+
 /** Revoke a grant. Revoking a `parent` also revokes its children. */
 export async function revokeGrant(
   sessionSecret: string,

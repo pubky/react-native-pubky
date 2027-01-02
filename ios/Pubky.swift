@@ -234,6 +234,111 @@ class Pubky: RCTEventEmitter {
         }
     }
 
+    @objc(dispatchReviewRequest:publicKey:storeDir:storeKey:withResolver:withRejecter:)
+    func dispatchReviewRequest(_ authUrl: String, publicKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                // An empty key means no store yet: review creates none.
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
+                resolve(try react_native_pubky.dispatchReviewRequest(authUrl: authUrl, publicKey: publicKey, storeDir: storeDir, storeKey: storeKey))
+            } catch { PubkyBridge.reject(error, operation: "dispatchReviewRequest", reject: reject) }
+        }
+    }
+
+    @objc(dispatchApproveRequest:secretKey:storeDir:storeKey:review:withResolver:withRejecter:)
+    func dispatchApproveRequest(_ authUrl: String, secretKey: String, storeDir: String, storeKey: String, review: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                // An empty key is refused natively: the folder is left alone.
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
+                try react_native_pubky.dispatchApproveRequest(authUrl: authUrl, secretKey: secretKey, storeDir: storeDir, storeKey: storeKey, review: review)
+                resolve(nil)
+            } catch { PubkyBridge.reject(error, operation: "dispatchApproveRequest", reject: reject) }
+        }
+    }
+
+    @objc(dispatchResume:storeDir:storeKey:withResolver:withRejecter:)
+    func dispatchResume(_ secretKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
+                resolve(try react_native_pubky.dispatchResume(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey))
+            } catch { PubkyBridge.reject(error, operation: "dispatchResume", reject: reject) }
+        }
+    }
+
+    @objc(dispatchInstallId:storeDir:storeKey:withResolver:withRejecter:)
+    func dispatchInstallId(_ secretKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
+                resolve(try react_native_pubky.dispatchInstallId(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey))
+            } catch { PubkyBridge.reject(error, operation: "dispatchInstallId", reject: reject) }
+        }
+    }
+
+    @objc(dispatchRestore:storeDir:storeKey:remembered:confirmed:startAgain:withResolver:withRejecter:)
+    func dispatchRestore(_ secretKey: String, storeDir: String, storeKey: String, remembered: String?, confirmed: String?, startAgain: Bool, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                // An empty key is refused natively: the folder is left alone.
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
+                resolve(try react_native_pubky.dispatchRestore(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey, remembered: remembered, confirmed: confirmed, startAgain: startAgain))
+            } catch { PubkyBridge.reject(error, operation: "dispatchRestore", reject: reject) }
+        }
+    }
+
+    @objc(dispatchTakeOverSigning:storeDir:storeKey:confirmed:withResolver:withRejecter:)
+    func dispatchTakeOverSigning(_ secretKey: String, storeDir: String, storeKey: String, confirmed: String?, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                // An empty key is refused natively: the folder is left alone.
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
+                resolve(try react_native_pubky.dispatchTakeOverSigning(secretKey: secretKey, storeDir: storeDir, storeKey: storeKey, confirmed: confirmed))
+            } catch { PubkyBridge.reject(error, operation: "dispatchTakeOverSigning", reject: reject) }
+        }
+    }
+
+    @objc(dispatchEnrolledApps:storeDir:storeKey:withResolver:withRejecter:)
+    func dispatchEnrolledApps(_ publicKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
+                resolve(try react_native_pubky.dispatchEnrolledApps(publicKey: publicKey, storeDir: storeDir, storeKey: storeKey))
+            } catch { PubkyBridge.reject(error, operation: "dispatchEnrolledApps", reject: reject) }
+        }
+    }
+
+    @objc(dispatchNameApp:clientId:publicKey:storeDir:storeKey:withResolver:withRejecter:)
+    func dispatchNameApp(_ appId: String, clientId: String, publicKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
+                resolve(NSNumber(value: try react_native_pubky.dispatchNameApp(appId: appId, clientId: clientId, publicKey: publicKey, storeDir: storeDir, storeKey: storeKey)))
+            } catch { PubkyBridge.reject(error, operation: "dispatchNameApp", reject: reject) }
+        }
+    }
+
+    @objc(dispatchAppEnrolled:publicKey:storeDir:storeKey:withResolver:withRejecter:)
+    func dispatchAppEnrolled(_ clientId: String, publicKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
+                resolve(NSNumber(value: try react_native_pubky.dispatchAppEnrolled(clientId: clientId, publicKey: publicKey, storeDir: storeDir, storeKey: storeKey)))
+            } catch { PubkyBridge.reject(error, operation: "dispatchAppEnrolled", reject: reject) }
+        }
+    }
+
+    @objc(dispatchRevokeApp:secretKey:storeDir:storeKey:withResolver:withRejecter:)
+    func dispatchRevokeApp(_ clientId: String, secretKey: String, storeDir: String, storeKey: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        Task {
+            do {
+                if !storeKey.isEmpty { try PubkyBridge.excludeFromBackup(storeDir) }
+                resolve(NSNumber(value: try react_native_pubky.dispatchRevokeApp(clientId: clientId, secretKey: secretKey, storeDir: storeDir, storeKey: storeKey)))
+            } catch { PubkyBridge.reject(error, operation: "dispatchRevokeApp", reject: reject) }
+        }
+    }
+
     @objc(revokeGrant:grantId:withResolver:withRejecter:)
     func revokeGrant(_ sessionSecret: String, grantId: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         Task {

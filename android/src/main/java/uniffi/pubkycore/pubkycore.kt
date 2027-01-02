@@ -920,6 +920,26 @@ internal open class UniffiVTableCallbackInterfacePubkyEventStreamListener(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -960,6 +980,26 @@ fun uniffi_pubkycore_checksum_func_delete_file(
 fun uniffi_pubkycore_checksum_func_delete_with_session(
 ): Short
 fun uniffi_pubkycore_checksum_func_derive_grant_encryption_key(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_app_enrolled(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_approve_request(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_enrolled_apps(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_install_id(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_name_app(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_restore(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_resume(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_review_request(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_revoke_app(
+): Short
+fun uniffi_pubkycore_checksum_func_dispatch_take_over_signing(
 ): Short
 fun uniffi_pubkycore_checksum_func_generate_mnemonic_phrase(
 ): Short
@@ -1189,6 +1229,26 @@ fun uniffi_pubkycore_fn_func_delete_file(`url`: RustBuffer.ByValue,`secretKey`: 
 fun uniffi_pubkycore_fn_func_delete_with_session(`url`: RustBuffer.ByValue,`sessionSecret`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_pubkycore_fn_func_derive_grant_encryption_key(`sessionSecret`: RustBuffer.ByValue,`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_pubkycore_fn_func_dispatch_app_enrolled(`clientId`: RustBuffer.ByValue,`publicKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_pubkycore_fn_func_dispatch_approve_request(`authUrl`: RustBuffer.ByValue,`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,`review`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_pubkycore_fn_func_dispatch_enrolled_apps(`publicKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_pubkycore_fn_func_dispatch_install_id(`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_pubkycore_fn_func_dispatch_name_app(`appId`: RustBuffer.ByValue,`clientId`: RustBuffer.ByValue,`publicKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_pubkycore_fn_func_dispatch_restore(`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,`remembered`: RustBuffer.ByValue,`confirmed`: RustBuffer.ByValue,`startAgain`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_pubkycore_fn_func_dispatch_resume(`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_pubkycore_fn_func_dispatch_review_request(`authUrl`: RustBuffer.ByValue,`publicKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_pubkycore_fn_func_dispatch_revoke_app(`clientId`: RustBuffer.ByValue,`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_pubkycore_fn_func_dispatch_take_over_signing(`secretKey`: RustBuffer.ByValue,`storeDir`: RustBuffer.ByValue,`storeKey`: RustBuffer.ByValue,`confirmed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_pubkycore_fn_func_generate_mnemonic_phrase(uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -1465,6 +1525,36 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_derive_grant_encryption_key() != 46496.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_app_enrolled() != 62004.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_approve_request() != 1899.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_enrolled_apps() != 28200.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_install_id() != 5016.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_name_app() != 61337.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_restore() != 2033.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_resume() != 62835.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_review_request() != 25917.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_revoke_app() != 44732.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pubkycore_checksum_func_dispatch_take_over_signing() != 19938.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pubkycore_checksum_func_generate_mnemonic_phrase() != 38398.toShort()) {
@@ -4517,6 +4607,265 @@ public object FfiConverterSequenceTypeEventStreamUser: FfiConverterRustBuffer<Li
     uniffiRustCallWithError(PubkyCoreException) { _status ->
     UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_derive_grant_encryption_key(
         FfiConverterString.lower(`sessionSecret`),FfiConverterString.lower(`path`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whether an approval on this device enrolled the app `client_id` for the identity
+         * `public_key` (z-base-32), so revoking its access should also revoke the enrollment with
+         * [`dispatch_revoke_app`]. Needs no secret key. An empty `store_key` means no store yet.
+         *
+         * While a restore or take-over is unfinished, or [`dispatch_enrolled_apps`] lists an app by its App
+         * ID, that app can be anyone's, and the answer is `true` for every app: [`dispatch_revoke_app`]
+         * finds out.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchAppEnrolled`(`clientId`: kotlin.String, `publicKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_app_enrolled(
+        FfiConverterString.lower(`clientId`),FfiConverterString.lower(`publicKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Approve the enrollment request the user confirmed: enroll the identity at its Dispatch if
+         * it has none yet, sign the approval, post its companion claim to the auth request's relay,
+         * then grant exactly the approved capabilities (signer host guide 3.2).
+         *
+         * `review` is the JSON of the [`DispatchEnrollmentReview`] the user confirmed, as
+         * [`dispatch_review_request`] gave it: approval refuses a review of another request or for
+         * another identity, a renewal of a certificate other than the one it showed, or a Dispatch other than the one it showed. The confirmed
+         * request is kept for [`dispatch_resume`] after a transient failure. A
+         * companion that cannot fit or is rejected with HTTP 413 stops delivery with
+         * [`REFUSED_REQUEST`], without undoing the published app approval.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchApproveRequest`(`authUrl`: kotlin.String, `secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String, `review`: kotlin.String)
+        = 
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_approve_request(
+        FfiConverterString.lower(`authUrl`),FfiConverterString.lower(`secretKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),FfiConverterString.lower(`review`),_status)
+}
+    
+    
+
+        /**
+         * The client IDs of the apps that approvals on this device enrolled for the identity
+         * `public_key` (z-base-32), or that a restore or take-over brought. They include an app that
+         * never used its approval, which the Homeserver doesn't list: [`dispatch_revoke_app`] disconnects
+         * it too. One whose revocation is under way isn't listed, nor is one whose approval isn't signed
+         * yet. One that left by itself, as when the user unlinked the pubky in it, is listed until the next
+         * [`dispatch_resume`]. Needs no secret key. An empty `store_key` means no store yet.
+         *
+         * A restore or take-over learns an app's client ID from its active Homeserver grant or from the
+         * signer's backup. Without either, as when the user disconnected the app while the Dispatch
+         * couldn't be reached and the backup is gone, the app is listed as
+         * `dispatch-app:<App ID in z-base-32>`, and [`dispatch_revoke_app`] takes that like a client ID,
+         * also once the client ID is known.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchEnrolledApps`(`publicKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_enrolled_apps(
+        FfiConverterString.lower(`publicKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The ID of this install's signer for the identity of `secret_key` (hex), or `None` until it
+         * signed an `identity.json`. An approval that failed can leave it at that, for example with
+         * [`REFUSED_FIRST_ACCOUNT_PRESENT`]: then an ID kept from before stays. Keep it in device-only
+         * secure storage beside `store_key`: if the records in `store_dir` get lost, an `identity.json`
+         * that names it says that this install was the signer. The ID is 16 bytes in lowercase hex, while
+         * `signer` in `identity.json` is base64url without padding: decode both and compare the bytes.
+         *
+         * A restore or take-over can give this install a new ID, also when it was interrupted, and any
+         * other call may finish it. So read it after every approval, [`dispatch_resume`],
+         * [`dispatch_restore`], [`dispatch_take_over_signing`] and [`dispatch_revoke_app`]. Replace an ID
+         * kept from before only after a call that succeeded: for a restore or take-over that means the
+         * answer `signing`, for a revocation `true`. After any other call, keep the new ID only if none is
+         * kept yet. Sends nothing.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchInstallId`(`secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_install_id(
+        FfiConverterString.lower(`secretKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Give the app `app_id` (32 hex characters), which [`dispatch_enrolled_apps`] lists by its App ID,
+         * the client ID `client_id`, which the host learned from the app itself. The app is listed and
+         * revoked by that client ID from then on, together with the client's other apps. Returns whether
+         * the client ID was saved.
+         *
+         * `false` changes nothing: this device doesn't know the app or knows a client ID for it, or the
+         * user is revoking the app or that client ID. Such a revocation is of the apps the user confirmed
+         * it for. Once it went through, the client ID can be given.
+         *
+         * Needs no secret key. An empty `store_key` means no store yet.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchNameApp`(`appId`: kotlin.String, `clientId`: kotlin.String, `publicKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_name_app(
+        FfiConverterString.lower(`appId`),FfiConverterString.lower(`clientId`),FfiConverterString.lower(`publicKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Have this install sign for the identity of `secret_key` again after its records got lost, for
+         * example by a reinstall. Call it as part of the user's own action, which confirms it: restoring
+         * the identity in this app, or signing in with it.
+         *
+         * It restores only when the newest `identity.json` names `remembered`, the ID that
+         * [`dispatch_install_id`] gave before, or this install. One that never got to the Homeserver counts
+         * too, as long as the signer's backup did: it is published then. The signer's backup is used. Only
+         * when that is missing, unreadable or still stale at a second try does it go on with the identity
+         * key alone. That can revoke connected apps, and then it asks first.
+         *
+         * Returns JSON:
+         * - `state`: `signing`; `confirm` when going on would revoke apps and nothing was done yet;
+         * `other` when another install signs for the identity, also for an account that is lost, and
+         * nothing was done; or `none` when the identity has no Dispatch account, or one that only the
+         * next approval sets up;
+         * - `reconnect`: the client IDs of the apps that a restore with the identity key alone revoked,
+         * until the user connects them again. A new approval counts for the hour after it was sent, and
+         * then once the Homeserver lists its grant, which it does when the app used it;
+         * - with `confirm`, `lost`: the client IDs of the apps that would be revoked, and `survey`: pass it
+         * as `confirmed` once the user accepted that. It is good for exactly what was shown: if the
+         * account or `lost` changed since, the answer is `confirm` again, with what would be lost now.
+         *
+         * An app is known by its active Homeserver grant. One without a grant is revoked all the same, but
+         * `lost` and `reconnect` can't name it: both can be shorter than what is lost, or empty. One that
+         * stays connected without a grant is in [`dispatch_enrolled_apps`] by its App ID. An app whose
+         * client ID starts with `dispatch-app:` is named by its own App ID in all three.
+         *
+         * An account that this install or `remembered` signed for and its Dispatch lost is refused with
+         * [`REFUSED_ACCOUNT_LOST`]. With `start_again`, for a user who asked to have this device set up
+         * again, it starts again as with [`dispatch_take_over_signing`], and an alarm of the signer is
+         * cleared ([`REFUSED_RESTORE`]). Unlike that call it never takes the place of another install: one
+         * that started the account first goes on signing, and the answer is `other`. When that happens
+         * during this call, it can fail first, also with [`REFUSED_RESTORE`], and the next one says it.
+         *
+         * After an error or an interruption, call it again: it finishes what it started. So does the next
+         * [`dispatch_resume`], approval or [`dispatch_revoke_app`], once the signer's records have it;
+         * `reconnect` then comes with the next call of this one. Read [`dispatch_install_id`] after each
+         * call, also after one that failed.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchRestore`(`secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String, `remembered`: kotlin.String?, `confirmed`: kotlin.String? = null, `startAgain`: kotlin.Boolean = false): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_restore(
+        FfiConverterString.lower(`secretKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),FfiConverterOptionalString.lower(`remembered`),FfiConverterOptionalString.lower(`confirmed`),FfiConverterBoolean.lower(`startAgain`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Finish the approvals of this identity that were confirmed but not delivered, then run the
+         * signer's periodic work (signer host guide 2.14, 3.1, 3.2). Returns the JSON of a
+         * [`DispatchResumed`]: what became of each approval, and whether the other work is done. An error
+         * means that the signer couldn't be opened and nothing changed. Call it at each start and from
+         * time to time. An empty `store_key` means no store yet: nothing to do, and nothing is created.
+         *
+         * An interrupted [`dispatch_restore`] or [`dispatch_take_over_signing`] is finished first. For an
+         * identity with a [`dispatch_install_id`], an answer without `due` also says that this install
+         * signs for it: while another one does, `due` is [`REFUSED_OTHER_SIGNER`]. Without one, it only
+         * says that nothing is left to do until the next approval.
+         *
+         * What may clear up answers `dispatch-pending/retry` or `dispatch-pending/clock`, also when no
+         * approval is kept: call it again later.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchResume`(`secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_resume(
+        FfiConverterString.lower(`secretKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Check an enrollment request carried by a Pubky Auth URL for the identity `public_key`
+         * (z-base-32) and say what approving it grants, as the JSON of a
+         * [`DispatchEnrollmentReview`]. Sends nothing and signs nothing. An empty `store_key` means
+         * this device has no signer store yet: the identity isn't enrolled, and nothing is created.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchReviewRequest`(`authUrl`: kotlin.String, `publicKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_review_request(
+        FfiConverterString.lower(`authUrl`),FfiConverterString.lower(`publicKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Revoke at the identity's Dispatch every enrollment an approval on this device gave the app
+         * `client_id` (Dispatch spec 12.2), once the user confirmed revoking its access. Returns
+         * whether there was one. A revocation cut short goes on at [`dispatch_resume`]. So does one
+         * refused with [`REFUSED_OTHER_SIGNER`] or [`REFUSED_RESTORE`], should this install sign for the
+         * identity again: until then the app stays enrolled, and the user revokes it where the identity is
+         * managed.
+         *
+         * While the account is lost ([`REFUSED_ACCOUNT_LOST`]), the revocation is kept and answers
+         * `dispatch-pending/retry`: it goes through once the account started again.
+         *
+         * Revoke the app's Homeserver grants only after a result or a `dispatch-pending` error. After any
+         * other error nothing may be kept, and an unfinished restore needs the grants to know the app. When
+         * they are needed for that and can't be read, the error has no code, also when the signer refused.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchRevokeApp`(`clientId`: kotlin.String, `secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_revoke_app(
+        FfiConverterString.lower(`clientId`),FfiConverterString.lower(`secretKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Take the identity of `secret_key` over from the app or device that signs for it now. That one
+         * stops signing, and the apps the user connected stay connected, unless the answer is `confirm`.
+         * Call it only as the user's own action, which confirms it.
+         *
+         * Also the way on after `other-signer`, `first-account-present`, `first-enrollment-changed` and
+         * `account-lost`. It goes on, answers and is called again like [`dispatch_restore`], except that
+         * `state` is never `other`.
+         *
+         * Where the Dispatch lost the account for good, this starts the account again there, also when
+         * this install signed for it before (Dispatch spec 12.6). It asks the Dispatch itself, so the
+         * caller needs no [`REFUSED_ACCOUNT_LOST`] from before. In an outage, and while the operator of
+         * the Dispatch may still bring the account back, nothing changes and the answer is
+         * `dispatch-pending/retry`. There is no `confirm` for it: every app is cut off until then, and
+         * `reconnect` names those that stay so. It is made once: after an interruption this call or
+         * [`dispatch_resume`] finishes it. Only one that can't end any more is replaced by another, as
+         * when the Dispatch lost the account once more. When another device started it first, its apps are
+         * connected again, so the answer is `confirm` before one is cut off. Once the operator of the
+         * Dispatch has the account from before back, the start can't end either. When it is published in
+         * `identity.json`, this starts the account once more. Otherwise nothing is written, and the answer
+         * is [`REFUSED_RESTORE`] until another install took over or signed a new version.
+         */
+    @Throws(PubkyCoreException::class) fun `dispatchTakeOverSigning`(`secretKey`: kotlin.String, `storeDir`: kotlin.String, `storeKey`: kotlin.String, `confirmed`: kotlin.String? = null): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(PubkyCoreException) { _status ->
+    UniffiLib.INSTANCE.uniffi_pubkycore_fn_func_dispatch_take_over_signing(
+        FfiConverterString.lower(`secretKey`),FfiConverterString.lower(`storeDir`),FfiConverterString.lower(`storeKey`),FfiConverterOptionalString.lower(`confirmed`),_status)
 }
     )
     }

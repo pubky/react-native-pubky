@@ -45,6 +45,16 @@ jest.mock('react-native', () => {
     parseAuthUrl: jest.fn(),
     getAccount: jest.fn(),
     listGrants: jest.fn(),
+    dispatchReviewRequest: jest.fn(),
+    dispatchApproveRequest: jest.fn(),
+    dispatchResume: jest.fn(),
+    dispatchAppEnrolled: jest.fn(),
+    dispatchInstallId: jest.fn(),
+    dispatchRestore: jest.fn(),
+    dispatchTakeOverSigning: jest.fn(),
+    dispatchEnrolledApps: jest.fn(),
+    dispatchNameApp: jest.fn(),
+    dispatchRevokeApp: jest.fn(),
     removeEventListener: jest.fn(async () => undefined),
     startStorageEventStream: jest.fn(async () => undefined),
     stopStorageEventStream: jest.fn(async () => true),
@@ -88,6 +98,20 @@ import {
   grantSignedApproval,
   getAccount,
   listGrants,
+  dispatchApproveRequest,
+  dispatchAppEnrolled,
+  dispatchInstallId,
+  dispatchRestore,
+  dispatchTakeOverSigning,
+  dispatchEnrolledApps,
+  dispatchLabelHolder,
+  dispatchNameApp,
+  dispatchPending,
+  dispatchRefusal,
+  dispatchRevokeApp,
+  dispatchResume,
+  dispatchReviewRequest,
+  isDispatchEnrollmentUrl,
   parseAuthUrl,
   publicList,
   publicStats,
@@ -114,6 +138,16 @@ const native = NativeModules.Pubky as {
   parseAuthUrl: jest.Mock;
   getAccount: jest.Mock;
   listGrants: jest.Mock;
+  dispatchReviewRequest: jest.Mock;
+  dispatchApproveRequest: jest.Mock;
+  dispatchResume: jest.Mock;
+  dispatchAppEnrolled: jest.Mock;
+  dispatchInstallId: jest.Mock;
+  dispatchRestore: jest.Mock;
+  dispatchTakeOverSigning: jest.Mock;
+  dispatchEnrolledApps: jest.Mock;
+  dispatchNameApp: jest.Mock;
+  dispatchRevokeApp: jest.Mock;
   removeEventListener: jest.Mock;
   startStorageEventStream: jest.Mock;
   stopStorageEventStream: jest.Mock;
@@ -200,6 +234,145 @@ it('reads account usage and keeps effective limits separate from overrides', asy
   const result = await getAccount('grant-secret');
   expect(native.getAccount).toHaveBeenCalledWith('grant-secret');
   expect(result.isOk() && result.value).toStrictEqual(account);
+});
+
+it('bridges Dispatch enrollment review and approval', async () => {
+  const url =
+    'pubkyauth://signin_grant?caps=/pub/x/:rw&x-pubky-dispatch-claim=pubky-dispatch.v1.approval&x-pubky-dispatch-request=e30';
+  const review = {
+    request: 'ab',
+    identity: 'pubky',
+    appId: 'app',
+    clientId: 'to.bitkit',
+    scopes: ['paykit_pay'],
+    permissions: ['pay'],
+    keyedScopes: [],
+    grantPaths: [{ path: '/pub/paykit/', purpose: 'payments' }],
+    capabilities: '/pub/x/:rw',
+    dispatchOrigin: 'https://dispatch.example',
+    enrolled: false,
+    renews: false,
+    renewsCertificate: null,
+    approvalSent: false,
+  };
+  native.dispatchReviewRequest.mockResolvedValueOnce(JSON.stringify(review));
+
+  expect(isDispatchEnrollmentUrl(url)).toBe(true);
+  expect(
+    isDispatchEnrollmentUrl('pubkyauth://signin_grant?caps=/pub/x/:rw')
+  ).toBe(false);
+  const reviewed = await dispatchReviewRequest(url, 'pubky', '/store', 'key');
+  expect(native.dispatchReviewRequest).toHaveBeenCalledWith(
+    url,
+    'pubky',
+    '/store',
+    'key'
+  );
+  expect(reviewed.isOk() && reviewed.value).toStrictEqual(review);
+  expect(isDispatchEnrollmentUrl(`https://x.example/${url.slice(12)}`)).toBe(
+    false
+  );
+  native.dispatchApproveRequest.mockResolvedValueOnce(null);
+  const approved = await dispatchApproveRequest(
+    url,
+    'secret',
+    '/store',
+    'key',
+    review
+  );
+  // The whole review the user confirmed, a renewal included, goes to native.
+  expect(native.dispatchApproveRequest).toHaveBeenCalledWith(
+    url,
+    'secret',
+    '/store',
+    'key',
+    JSON.stringify(review)
+  );
+  const renewal = { ...review, renews: true, renewsCertificate: 'ab' };
+  native.dispatchApproveRequest.mockResolvedValueOnce(null);
+  await dispatchApproveRequest(url, 'secret', '/store', 'key', renewal);
+  expect(
+    JSON.parse(native.dispatchApproveRequest.mock.calls.at(-1)[4])
+  ).toMatchObject({ renews: true, renewsCertificate: 'ab' });
+  expect(approved.isOk()).toBe(true);
+  // The grant may have arrived: the host must not take this for a plain failure.
+  native.dispatchApproveRequest.mockRejectedValueOnce(
+    new Error(
+      JSON.stringify({
+        kind: 'state',
+        operation: 'dispatchApproveRequest',
+        message: 'dispatch-pending/unconfirmed: check the app',
+      })
+    )
+  );
+  const unconfirmed = await dispatchApproveRequest(
+    url,
+    'secret',
+    '/store',
+    'key',
+    review
+  );
+  expect(unconfirmed.isErr() && dispatchPending(unconfirmed.error)).toBe(
+    'unconfirmed'
+  );
+});
+
+it('names each approval that a resume found and what is still due', async () => {
+  const taken = 'dispatch-refused/label-taken: shop.example';
+  const clock = 'dispatch-pending/clock: signer: the clock is off';
+  const other = 'dispatch-refused/other-signer: signer: not named';
+  const approval = (clientId: string, outcome: string, error?: string) => ({
+    appId: 'y1a',
+    clientId,
+    outcome,
+    error: error ?? null,
+  });
+  const resumed = {
+    approvals: [
+      approval('done.example', 'completed'),
+      approval('other.example', 'dropped', taken),
+      approval('late.example', 'dropped'),
+      approval('waits.example', 'pending', clock),
+      approval('sent.example', 'unconfirmed'),
+    ],
+    due: other,
+  };
+  const done = { approvals: [], due: null };
+  native.dispatchResume
+    .mockResolvedValueOnce(JSON.stringify(resumed))
+    .mockResolvedValueOnce(JSON.stringify(done));
+
+  const answer = await dispatchResume('secret', '/store', 'key');
+  const through = await dispatchResume('secret', '/store', 'key');
+
+  expect(native.dispatchResume).toHaveBeenCalledWith('secret', '/store', 'key');
+  expect(answer.isOk() && answer.value).toStrictEqual(resumed);
+  expect(through.isOk() && through.value).toStrictEqual(done);
+
+  // The strings carry the codes that a failed call has in its message.
+  expect(dispatchRefusal(taken)).toBe('label-taken');
+  expect(dispatchLabelHolder(taken)).toBe('shop.example');
+  expect(dispatchPending(taken)).toBeUndefined();
+  expect(dispatchPending(clock)).toBe('clock');
+  expect(dispatchRefusal(clock)).toBeUndefined();
+  expect(dispatchRefusal(other)).toBe('other-signer');
+  expect(dispatchLabelHolder(other)).toBeUndefined();
+  expect(dispatchRefusal('signer: network down')).toBeUndefined();
+});
+
+it('fails for the answer of a library that only counts approvals', async () => {
+  const answers = [0, 2, '0', '2', null, '{}', '{"approvals":[]}'];
+  for (const answer of [...answers, '{"approvals":1,"due":null}']) {
+    native.dispatchResume.mockResolvedValueOnce(answer);
+    const resumed = await dispatchResume('secret', '/store', 'key');
+
+    const error = resumed.isErr() ? resumed.error : undefined;
+    expect(error).toMatchObject({ operation: 'dispatchResume' });
+    expect(error?.message).toContain('native library');
+    // Nothing that passes, nor that the user can do something about.
+    expect(error && dispatchPending(error)).toBeUndefined();
+    expect(error && dispatchRefusal(error)).toBeUndefined();
+  }
 });
 
 it('preserves the cause of a transport failure', async () => {
@@ -510,4 +683,280 @@ it('keeps the error kind of a failed event stream', async () => {
     kind: 'oversized',
     limit: '65536',
   });
+});
+
+it('returns the signer ID of this install, or none before the first approval', async () => {
+  native.dispatchInstallId
+    .mockResolvedValueOnce('ab'.repeat(16))
+    .mockResolvedValueOnce(null);
+
+  const saved = await dispatchInstallId('secret', '/store', 'key');
+  const none = await dispatchInstallId('secret', '/store', '');
+
+  expect(native.dispatchInstallId).toHaveBeenNthCalledWith(
+    1,
+    'secret',
+    '/store',
+    'key'
+  );
+  expect(saved.isOk() && saved.value).toBe('ab'.repeat(16));
+  expect(none.isOk()).toBe(true);
+  expect(none.isOk() && none.value).toBeUndefined();
+});
+
+it('restores the signer this install was and names the apps to connect again', async () => {
+  native.dispatchRestore
+    .mockResolvedValueOnce('{"state":"other","reconnect":[]}')
+    .mockResolvedValueOnce('{"state":"signing","reconnect":["to.bitkit"]}')
+    .mockRejectedValueOnce(new Error('dispatch-refused/restore: records'))
+    .mockRejectedValueOnce(new Error('dispatch-refused/store: wrong key'))
+    .mockRejectedValueOnce(new Error('dispatch-refused/update-required: x'))
+    .mockRejectedValueOnce(new Error('dispatch-refused/account-lost: x'));
+
+  const other = await dispatchRestore('secret', '/store', 'key', undefined);
+  const restored = await dispatchRestore('secret', '/store', 'key', 'id');
+  const failed = await dispatchRestore('secret', '/store', 'key', 'id');
+  const closed = await dispatchRestore('secret', '/store', 'key', 'id');
+  const newer = await dispatchRestore('secret', '/store', 'key', 'id');
+  const lost = await dispatchRestore('secret', '/store', 'key', 'id');
+
+  expect(native.dispatchRestore.mock.calls.slice(0, 2)).toEqual([
+    ['secret', '/store', 'key', null, null, false],
+    ['secret', '/store', 'key', 'id', null, false],
+  ]);
+  expect(other.isOk() && other.value).toEqual({
+    state: 'other',
+    reconnect: [],
+  });
+  expect(restored.isOk() && restored.value).toEqual({
+    state: 'signing',
+    reconnect: ['to.bitkit'],
+  });
+  expect(failed.isErr() && dispatchRefusal(failed.error)).toBe('restore');
+  expect(closed.isErr() && dispatchRefusal(closed.error)).toBe('store');
+  expect(newer.isErr() && dispatchRefusal(newer.error)).toBe('update-required');
+  expect(lost.isErr() && dispatchRefusal(lost.error)).toBe('account-lost');
+});
+
+it('takes signing over and names the apps to connect again', async () => {
+  native.dispatchTakeOverSigning
+    .mockResolvedValueOnce('{"state":"signing","reconnect":["to.bitkit"]}')
+    .mockRejectedValueOnce(new Error('dispatch-pending/retry: offline'));
+
+  const taken = await dispatchTakeOverSigning('secret', '/store', 'key');
+  const failed = await dispatchTakeOverSigning('secret', '/store', 'key');
+
+  expect(native.dispatchTakeOverSigning.mock.calls[0]).toEqual([
+    'secret',
+    '/store',
+    'key',
+    null,
+  ]);
+  expect(taken.isOk() && taken.value).toEqual({
+    state: 'signing',
+    reconnect: ['to.bitkit'],
+  });
+  expect(failed.isErr() && dispatchPending(failed.error)).toBe('retry');
+});
+
+it('says which apps would be lost and passes the answer of the user on', async () => {
+  const question =
+    '{"state":"confirm","reconnect":[],"lost":["shop.example"],"survey":"c0de"}';
+  native.dispatchRestore.mockResolvedValueOnce(question);
+  native.dispatchTakeOverSigning.mockResolvedValueOnce(question);
+
+  const restore = await dispatchRestore('secret', '/store', 'key', 'id');
+  const takeOver = await dispatchTakeOverSigning('secret', '/store', 'key');
+
+  for (const asked of [restore, takeOver]) {
+    if (asked.isErr() || asked.value.state !== 'confirm') {
+      throw new Error('expected a question');
+    }
+    expect(asked.value.lost).toEqual(['shop.example']);
+    expect(asked.value.survey).toBe('c0de');
+  }
+
+  native.dispatchRestore.mockResolvedValueOnce('{}');
+  native.dispatchTakeOverSigning.mockResolvedValueOnce('{}');
+  await dispatchRestore('secret', '/store', 'key', 'id', 'c0de', true);
+  await dispatchTakeOverSigning('secret', '/store', 'key', 'c0de');
+
+  expect(native.dispatchRestore).toHaveBeenLastCalledWith(
+    'secret',
+    '/store',
+    'key',
+    'id',
+    'c0de',
+    true
+  );
+  expect(native.dispatchTakeOverSigning).toHaveBeenLastCalledWith(
+    'secret',
+    '/store',
+    'key',
+    'c0de'
+  );
+});
+
+it('lists the enrolled apps and names the one that holds a shop label', async () => {
+  native.dispatchEnrolledApps.mockResolvedValueOnce(['shop.example']);
+
+  const enrolled = await dispatchEnrolledApps('pk', '/store', 'key');
+
+  expect(native.dispatchEnrolledApps).toHaveBeenCalledWith(
+    'pk',
+    '/store',
+    'key'
+  );
+  expect(enrolled.isOk() && enrolled.value).toEqual(['shop.example']);
+
+  const taken = (holder: string) => ({
+    message: `dispatch-refused/label-taken: ${holder}`,
+  });
+  expect(dispatchRefusal(taken('shop.example'))).toBe('label-taken');
+  expect(dispatchLabelHolder(taken('shop.example'))).toBe('shop.example');
+  expect(dispatchLabelHolder(taken('dispatch-app:y1a'))).toBe(
+    'dispatch-app:y1a'
+  );
+  // An app chooses its client ID.
+  expect(dispatchLabelHolder(taken('shop\r\nexample'))).toBe('shop\r\nexample');
+  expect(dispatchRefusal(taken(''))).toBe('label-taken');
+  expect(dispatchLabelHolder(taken(''))).toBeUndefined();
+  expect(
+    dispatchLabelHolder({ message: 'dispatch-refused/request: x' })
+  ).toBeUndefined();
+});
+
+it('gives an app known by its App ID a client ID', async () => {
+  const appId = '07'.repeat(16);
+  native.dispatchNameApp
+    .mockResolvedValueOnce(true)
+    .mockResolvedValueOnce(false)
+    .mockRejectedValueOnce(new Error('not an App ID in hex'));
+
+  const name = () => dispatchNameApp(appId, 'bitkit.to', 'pk', '/store', 'key');
+  const [saved, unchanged, failed] = [await name(), await name(), await name()];
+
+  expect(native.dispatchNameApp).toHaveBeenCalledWith(
+    appId,
+    'bitkit.to',
+    'pk',
+    '/store',
+    'key'
+  );
+  expect(saved.isOk() && saved.value).toBe(true);
+  expect(unchanged.isOk() && unchanged.value).toBe(false);
+  expect(failed.isErr() && failed.error.message).toContain('not an App ID');
+});
+
+it('bridges Dispatch app revocation and reads refusal codes', async () => {
+  native.dispatchAppEnrolled.mockResolvedValueOnce(true);
+  native.dispatchRevokeApp.mockResolvedValueOnce(true);
+
+  const enrolled = await dispatchAppEnrolled('bitkit', 'pk', '/store', '');
+  const revoked = await dispatchRevokeApp('bitkit', 'secret', '/store', 'key');
+
+  expect(native.dispatchAppEnrolled).toHaveBeenCalledWith(
+    'bitkit',
+    'pk',
+    '/store',
+    ''
+  );
+  expect(enrolled.isOk() && enrolled.value).toBe(true);
+  expect(native.dispatchRevokeApp).toHaveBeenCalledWith(
+    'bitkit',
+    'secret',
+    '/store',
+    'key'
+  );
+  expect(revoked.isOk() && revoked.value).toBe(true);
+  expect(
+    dispatchRefusal({
+      message: 'dispatch-refused/no-dispatch: the request names no Dispatch',
+    })
+  ).toBe('no-dispatch');
+  expect(
+    dispatchRefusal({
+      message: 'dispatch-refused/first-account-present: signer',
+    })
+  ).toBe('first-account-present');
+  expect(
+    dispatchRefusal({ message: 'dispatch-refused/other-signer: signer' })
+  ).toBe('other-signer');
+  expect(
+    dispatchRefusal({
+      message: 'dispatch-refused/first-enrollment-changed: signer',
+    })
+  ).toBe('first-enrollment-changed');
+  expect(dispatchRefusal({ message: 'dispatch-refused/new-thing: x' })).toBe(
+    undefined
+  );
+  expect(dispatchRefusal({ message: 'network down' })).toBe(undefined);
+  // A code quoted inside another error (here a store path) is no status.
+  expect(
+    dispatchPending({
+      message: 'cannot exclude /x/dispatch-pending/retry: store from backup',
+    })
+  ).toBe(undefined);
+  expect(
+    isDispatchEnrollmentUrl(
+      'pubkyring://signin_grant?x-pubky-dispatch-request=e30'
+    )
+  ).toBe(true);
+});
+
+it('matches Dispatch links the way the native parser reads them', () => {
+  const marker = 'x-pubky-dispatch-request=e30';
+  expect(isDispatchEnrollmentUrl(`PUBKYAUTH://signin_grant?${marker}`)).toBe(
+    true
+  );
+  // A line break inside, as a wrapped paste may carry.
+  expect(
+    isDispatchEnrollmentUrl(
+      `pubky\nauth://signin_grant?x-pubky-dispatch-\r\nrequest=e30`
+    )
+  ).toBe(true);
+  // Leading spaces and a trailing newline, as a pasted or scanned link may carry.
+  expect(
+    isDispatchEnrollmentUrl(`  \tpubkyauth://signin_grant?${marker}\n`)
+  ).toBe(true);
+  expect(
+    isDispatchEnrollmentUrl(
+      'pubkyauth://signin_grant?x%2Dpubky%2Ddispatch%2Drequest=e30'
+    )
+  ).toBe(true);
+  expect(
+    isDispatchEnrollmentUrl(
+      `pubkyauth://signin_grant?x-success=${encodeURIComponent(
+        `https://a.example/?${marker}`
+      )}`
+    )
+  ).toBe(false);
+  expect(isDispatchEnrollmentUrl(`pubkyauth://signin_grant#${marker}`)).toBe(
+    false
+  );
+  expect(
+    dispatchPending({ message: 'dispatch-pending/clock: signer: refused' })
+  ).toBe('clock');
+  expect(
+    dispatchPending({ message: 'dispatch-pending/unconfirmed: check the app' })
+  ).toBe('unconfirmed');
+  for (const message of [
+    'server: dispatch-pending/unconfirmed: error',
+    'dispatch-pending/unconfirmed-extra: error',
+    'dispatch-refused/unconfirmed: error',
+    'dispatch-pending/unconfirmed',
+  ]) {
+    expect(dispatchPending({ message })).toBeUndefined();
+  }
+  expect(dispatchPending({ message: 'dispatch-refused/request: signer' })).toBe(
+    undefined
+  );
+  const quoted = {
+    message:
+      'dispatch-pending/retry: signer: server said dispatch-refused/link: no',
+  };
+  expect([dispatchPending(quoted), dispatchRefusal(quoted)]).toEqual([
+    'retry',
+    undefined,
+  ]);
 });

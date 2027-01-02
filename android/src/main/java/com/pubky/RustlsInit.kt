@@ -12,8 +12,9 @@ import android.content.Context
 /**
  * One-time Android initialization for rustls-platform-verifier.
  *
- * pkarr's relay HTTP client (reqwest 0.13 + rustls-platform-verifier) must be handed the
- * JVM + application Context before the first TLS handshake, or verification fails with
+ * The HTTPS client of `getSignupToken` checks certificates with Android's own verifier
+ * (reqwest 0.13 + rustls-platform-verifier). It must be handed the JVM + application Context
+ * before the first TLS handshake, or verification fails with
  * "Expect rustls-platform-verifier to be initialized". The uniffi bindings load
  * libpubkycore.so via JNA (no JNI_OnLoad), so we trigger init explicitly here: we load the
  * library through System.loadLibrary so the JVM binds the JNI symbol, then call into Rust

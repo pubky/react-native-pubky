@@ -1,6 +1,6 @@
 {
   "name": "@synonymdev/react-native-pubky",
-  "version": "0.16.0",
+  "version": "0.17.0-paykit.8",
   "description": "React Native Implementation of Pubky",
   "source": "./src/index.tsx",
   "main": "./lib/commonjs/index.js",
@@ -44,7 +44,7 @@
     "verify:android-page-size": "node scripts/verify-android-page-size.js",
     "prepack": "node scripts/verify-android-page-size.js",
     "clean": "rm -rf android/build example/android/build example/android/app/build example/ios/build lib",
-    "prepare": "corepack enable && npm install -g react-native-builder-bob && bob build",
+    "prepare": "bob build",
     "release": "release-it",
     "example:ios": "cd example && cd ios && rm -rf Pods && cd ../ && npm i && bundle install && npm run build:ios && npm run ios",
     "example:android": "cd example && npm i && npm run build:android && npm run android",
