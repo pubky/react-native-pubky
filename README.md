@@ -595,12 +595,15 @@ if (isDispatchEnrollmentUrl(authUrl)) {
   if (approved.isErr()) {
     const refusal = dispatchRefusal(approved.error); // refused for good, e.g. 'no-dispatch'
     if (refusal === 'account-lost') offerToSetUpAgain(); // as at startup, see below
-    const pending = dispatchPending(approved.error);
+    // Any other refusal, e.g. 'label-taken' or 'link'.
+    else if (refusal) showWhy(approved.error);
     // For 'unconfirmed', check the original request in the app. The grant may
     // have arrived. dispatchResume skips this approval to avoid a second grant and
     // keeps it, past its hour too, until the app is revoked.
-    if (pending === 'unconfirmed') tellToCheckTheApp(review.value.clientId);
+    else if (dispatchPending(approved.error) === 'unconfirmed') tellToCheckTheApp(review.value.clientId);
     // 'retry' and 'clock' can resume within the original approval window.
+    // Show why for those too, and for an error without a code.
+    else showWhy(approved.error);
   }
   await saveInstallId(approved.isOk());
 }
@@ -664,6 +667,10 @@ the app by the older ID alone, as long as that one still has a grant: `dispatchA
 answers `false` for the newer ID, and the app stays enrolled when only that one is revoked.
 `dispatchEnrolledApps` still lists it under the older ID, and revoking that disconnects it.
 
+A `false` from `dispatchAppEnrolled` only covers this device. An app enrolled from another
+device keeps its Dispatch access when its Homeserver grant is removed here, so warn the user
+before removing it.
+
 ```js
 // Only when the confirmed scope includes those Dispatch enrollments.
 const enrolled = await dispatchAppEnrolled(clientId, publicKey, storeDir, storeKey);
@@ -679,6 +686,10 @@ if (enrolled.value) {
     // A kept revocation can finish on resume. Otherwise stop and report the error.
     if (pending !== 'retry' && pending !== 'clock') throw revoked.error;
   }
+} else {
+  // `false` covers this device only. Before the grant goes, warn that an app enrolled from another
+  // device keeps its Dispatch access, and that the grant may be what tells which enrollment is its own.
+  if (!(await userConfirmsGrantRemoval(clientId))) return;
 }
 // Recheck the identity, selected grant IDs and affected children before calling
 // revokeGrant for the confirmed IDs. Protect the management session.
