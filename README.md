@@ -668,8 +668,8 @@ answers `false` for the newer ID, and the app stays enrolled when only that one 
 `dispatchEnrolledApps` still lists it under the older ID, and revoking that disconnects it.
 
 A `false` from `dispatchAppEnrolled` only covers this device. An app enrolled from another
-device keeps its Dispatch access when its Homeserver grant is removed here, so warn the user
-before removing it.
+device may keep its Dispatch access when its Homeserver grant is removed here, so warn the user
+before removing it. `userConfirmsGrantRemoval` below is your app's own dialog.
 
 ```js
 // Only when the confirmed scope includes those Dispatch enrollments.
@@ -688,7 +688,7 @@ if (enrolled.value) {
   }
 } else {
   // `false` covers this device only. Before the grant goes, warn that an app enrolled from another
-  // device keeps its Dispatch access, and that the grant may be what tells which enrollment is its own.
+  // device may keep its Dispatch access, and that the grant may be what tells which enrollment is its own.
   if (!(await userConfirmsGrantRemoval(clientId))) return;
 }
 // Recheck the identity, selected grant IDs and affected children before calling
