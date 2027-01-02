@@ -621,10 +621,11 @@ async function saveInstallId(succeeded) {
 }
 
 // At startup with the key unlocked. A restore or take-over was interrupted, or the user hasn't seen yet
-// how it ended: that comes first. `signHere` is shown further below. After an error `restoring` stays
-// set, and the next start tries again.
-const restored = saved.restoring ? await signHere(restore) : undefined;
-// Resume work the signer has kept. A result alone doesn't say that all went well: `due` says why other
+// how it ended: that comes first. `callToSign` and `showHowItEnded` are shown further below. After an
+// error `restoring` stays set, and the next start tries again.
+const restored = saved.restoring ? await callToSign(restore) : undefined;
+// Resume work the signer has kept, before anything waits for the user to see how the restore ended: a
+// kept approval has only its hour. A result alone doesn't say that all went well: `due` says why other
 // work than the approvals isn't done.
 const resumed = await dispatchResume(secretKey, storeDir, storeKey);
 const due = resumed.isErr() ? resumed.error : resumed.value.due;
@@ -640,9 +641,13 @@ for (const { clientId, outcome, error } of resumed.isOk() ? resumed.value.approv
   // e.g. 'label-taken' or 'update-required', and none when the hour of the approval was over.
   else tellToSignInAgain(clientId, error && dispatchRefusal(error));
 }
-// Say what was refused.
-const refused = [due, restored?.isErr() && restored.error].find((error) => error && dispatchRefusal(error));
+if (restored) await showHowItEnded(restored);
+// Say what was refused. 'other-signer' comes back at each start: why the restore was refused goes first.
+const errors = [due, restored?.answer.isErr() && restored.answer.error];
+if (stopped === 'other-signer') errors.reverse();
+const refused = errors.find((error) => error && dispatchRefusal(error));
 const refusal = refused && dispatchRefusal(refused);
+const toldOfOther = restored?.answer.isOk() && restored.answer.value.state === 'other';
 // 'update-required' and 'store' last until the user does something. Others, like 'restore', can clear up.
 if (refusal === 'update-required') tellToUpdateTheApp(); // keep `storeDir` and `storeKey`
 else if (refusal === 'store') {
@@ -650,7 +655,8 @@ else if (refusal === 'store') {
   saved = await save({ ...saved, restoring: true });
   await startWithANewStore(); // an empty folder, a new `storeKey`, then `signHere(restore)`
 } else if (refusal === 'account-lost') offerToSetUpAgain(); // `signHere(setUpAgain)` once the user asks for it
-else if (refusal) showWhy(refused); // e.g. 'restore' or 'other-signer', see below
+// e.g. 'restore' or 'other-signer', see below. After the answer 'other' the user knows about the other device.
+else if (refusal && !(refusal === 'other-signer' && toldOfOther)) showWhy(refused);
 ```
 
 When the user revokes access, save the identity and the exact Homeserver grant IDs
@@ -877,6 +883,10 @@ const takeOver = (survey) => dispatchTakeOverSigning(secretKey, storeDir, storeK
 // signHere(setUpAgain) after they asked to set this device up again, which displaces no other one,
 // signHere(takeOver) after they asked this device to manage it.
 async function signHere(call) {
+  return showHowItEnded(await callToSign(call));
+}
+
+async function callToSign(call) {
   saved = await save({ ...saved, restoring: true });
   let answer = await call();
   while (answer.isOk() && answer.value.state === 'confirm') {
@@ -885,9 +895,13 @@ async function signHere(call) {
     // Asks again if the account or the apps changed meanwhile.
     answer = await call(answer.value.survey);
   }
-  const signs = answer.isOk() && answer.value.state === 'signing';
-  const idRead = await saveInstallId(signs);
+  const idRead = await saveInstallId(answer.isOk() && answer.value.state === 'signing');
+  return { answer, idRead };
+}
+
+async function showHowItEnded({ answer, idRead }) {
   if (answer.isErr()) return answer; // may be unfinished: `restoring` stays set
+  const signs = answer.value.state === 'signing';
   // Both resolve once the user has seen it. If the app is closed before that, the next start shows it.
   if (signs) await showAppsToConnectAgain(answer.value.reconnect);
   // Also after a take-over that was interrupted before it changed anything: offer it again.
