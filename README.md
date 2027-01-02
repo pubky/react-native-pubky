@@ -642,9 +642,12 @@ for (const { clientId, outcome, error } of resumed.isOk() ? resumed.value.approv
   else tellToSignInAgain(clientId, error && dispatchRefusal(error));
 }
 if (restored) await showHowItEnded(restored);
-// Say what was refused.
-const refused = [due, restored?.answer.isErr() && restored.answer.error].find((error) => error && dispatchRefusal(error));
+// Say what was refused. 'other-signer' comes back at each start: why the restore was refused goes first.
+const errors = [due, restored?.answer.isErr() && restored.answer.error];
+if (stopped === 'other-signer') errors.reverse();
+const refused = errors.find((error) => error && dispatchRefusal(error));
 const refusal = refused && dispatchRefusal(refused);
+const toldOfOther = restored?.answer.isOk() && restored.answer.value.state === 'other';
 // 'update-required' and 'store' last until the user does something. Others, like 'restore', can clear up.
 if (refusal === 'update-required') tellToUpdateTheApp(); // keep `storeDir` and `storeKey`
 else if (refusal === 'store') {
@@ -652,7 +655,8 @@ else if (refusal === 'store') {
   saved = await save({ ...saved, restoring: true });
   await startWithANewStore(); // an empty folder, a new `storeKey`, then `signHere(restore)`
 } else if (refusal === 'account-lost') offerToSetUpAgain(); // `signHere(setUpAgain)` once the user asks for it
-else if (refusal) showWhy(refused); // e.g. 'restore' or 'other-signer', see below
+// e.g. 'restore' or 'other-signer', see below. After the answer 'other' the user knows about the other device.
+else if (refusal && !(refusal === 'other-signer' && toldOfOther)) showWhy(refused);
 ```
 
 When the user revokes access, save the identity and the exact Homeserver grant IDs
